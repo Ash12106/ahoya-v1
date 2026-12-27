@@ -349,6 +349,8 @@ async def delete_account(
             ("dob_correction_requests", {"user_id": user.user_id}),
             ("profiles", {"user_id": user.user_id}),
             ("auth_sessions", {"user_id": user.user_id}),
+            ("email_verification_tokens", {"user_id": user.user_id}),
+            ("password_reset_tokens", {"user_id": user.user_id}),
             ("users", {"_id": user.user_id}),
         ):
             result = await database[collection].delete_many(query)

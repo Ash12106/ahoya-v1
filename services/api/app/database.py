@@ -77,15 +77,37 @@ async def supports_phase1_transactions(
 
 async def ensure_phase1_indexes(database: AsyncDatabase[dict[str, object]]) -> None:
     """Create account, profile and consent indexes after transaction preflight."""
+    # Password accounts have no google_subject, so both identity indexes are
+    # partial. Drop the original non-partial index if it still exists.
     await database["users"].create_indexes(
         [
             IndexModel(
                 [("google_subject", ASCENDING)],
                 unique=True,
-                name="users_google_subject_unique",
+                name="users_google_subject_unique_v2",
+                partialFilterExpression={"google_subject": {"$type": "string"}},
+            ),
+            IndexModel(
+                [("email_hash", ASCENDING)],
+                unique=True,
+                name="users_email_hash_unique",
+                partialFilterExpression={"email_hash": {"$type": "string"}},
             ),
         ]
     )
+    existing = await database["users"].index_information()
+    if "users_google_subject_unique" in existing:
+        await database["users"].drop_index("users_google_subject_unique")
+    for collection in ("email_verification_tokens", "password_reset_tokens"):
+        await database[collection].create_indexes(
+            [
+                IndexModel(
+                    [("expires_at", ASCENDING)],
+                    expireAfterSeconds=0,
+                    name=f"{collection}_expiry_ttl",
+                ),
+            ]
+        )
     await database["auth_sessions"].create_indexes(
         [
             IndexModel(

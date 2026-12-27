@@ -7,8 +7,9 @@ test("home page exposes account setup and a strict CSP", async ({ page }) => {
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("main")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your place starts with a profile." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
-  await expect(page.getByLabel("Account setup status")).toContainText("Google sign-in");
+  await expect(page.getByRole("link", { name: "Create account" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByLabel("Account setup status")).toContainText("Email or Google sign-in");
   const logo = page.locator('img[src="/ahoya-logo.png"]');
   await expect(logo).toBeVisible();
   await expect
@@ -62,4 +63,20 @@ test("profile API does not expose an unauthenticated account", async ({ request 
   const accountExport = await request.get("/api/account/export");
   expect(accountExport.status()).toBe(401);
   expect(await accountExport.json()).toMatchObject({ code: "UNAUTHENTICATED" });
+});
+
+test("sign-up and sign-in pages expose email password forms", async ({ page }) => {
+  await page.goto("/signup");
+  await expect(page.getByRole("heading", { name: "Create your Ahoya account" })).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.locator('input[name="password"]')).toBeVisible();
+  await expect(page.getByLabel("Confirm password")).toBeVisible();
+
+  await page.goto("/signin");
+  await expect(page.getByRole("heading", { name: "Sign in to Ahoya" })).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByLabel("Password")).toBeVisible();
+
+  await page.goto("/forgot-password");
+  await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
 });

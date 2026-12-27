@@ -1,6 +1,7 @@
-import { createPrivateKey, randomUUID, sign as signBytes } from "node:crypto";
+import { createHash, createPrivateKey, randomUUID, sign as signBytes } from "node:crypto";
 
 import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 
 const sessionLifetimeSeconds = 7 * 24 * 60 * 60;
@@ -9,7 +10,7 @@ function base64UrlJson(value: Record<string, unknown>): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
-function createWebAssertion(googleSubject: string): string {
+function createWebAssertion(subject: string, provider: "google" | "password-auth"): string {
   const encodedKey = process.env.API_ASSERTION_PRIVATE_KEY;
   const keyId = process.env.API_ASSERTION_KEY_ID;
   if (
@@ -35,8 +36,8 @@ function createWebAssertion(googleSubject: string): string {
   const payload = base64UrlJson({
     iss: "ahoya-web",
     aud: "ahoya-api",
-    sub: googleSubject,
-    provider: "google",
+    sub: subject,
+    provider,
     jti: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""),
     iat: issuedAt,
     exp: issuedAt + 60,
@@ -62,7 +63,7 @@ async function createApiSession(googleSubject: string): Promise<{
   apiSessionToken: string;
   apiSessionExpiresAt: number;
 }> {
-  const assertion = createWebAssertion(googleSubject);
+  const assertion = createWebAssertion(googleSubject, "google");
   const response = await fetch(`${apiOrigin()}/v1/auth/sessions`, {
     method: "POST",
     headers: {
@@ -121,18 +122,97 @@ async function revokeApiSession(apiSessionToken: string): Promise<void> {
   }
 }
 
+export function passwordAssertion(email: string): string {
+  const subject = createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+  return createWebAssertion(subject, "password-auth");
+}
+
+export async function callPasswordApi(
+  path: "register" | "login" | "reset-request",
+  email: string,
+  body: Record<string, unknown>,
+): Promise<{ status: number; data: Record<string, unknown> | null }> {
+  const response = await fetch(`${apiOrigin()}/v1/auth/password/${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${passwordAssertion(email)}`,
+      "Content-Type": "application/json",
+      ...(process.env.CLOUDFLARE_ORIGIN_TOKEN
+        ? { "x-ahoya-origin-token": process.env.CLOUDFLARE_ORIGIN_TOKEN }
+        : {}),
+    },
+    body: JSON.stringify(body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  const data: unknown = await response.json().catch(() => null);
+  return {
+    status: response.status,
+    data:
+      typeof data === "object" && data !== null ? (data as Record<string, unknown>) : null,
+  };
+}
+
 const googleConfigured = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  providers: googleConfigured ? [Google] : [],
+  providers: [
+    ...(googleConfigured ? [Google] : []),
+    Credentials({
+      id: "password",
+      name: "Email and password",
+      credentials: { email: {}, password: {} },
+      async authorize(credentials) {
+        const email = typeof credentials?.email === "string" ? credentials.email : "";
+        const password =
+          typeof credentials?.password === "string" ? credentials.password : "";
+        if (!email || !password) return null;
+        try {
+          const { status, data } = await callPasswordApi("login", email, { email, password });
+          const expiresAt =
+            typeof data?.expires_at === "string" ? Date.parse(data.expires_at) : NaN;
+          if (
+            status !== 200 ||
+            typeof data?.session_token !== "string" ||
+            !/^[A-Za-z0-9_-]{43,128}$/.test(data.session_token) ||
+            !Number.isFinite(expiresAt)
+          ) {
+            return null;
+          }
+          return {
+            id: typeof data.user_id === "string" ? data.user_id : "password-account",
+            apiSessionToken: data.session_token,
+            apiSessionExpiresAt: Math.floor(expiresAt / 1000),
+          };
+        } catch {
+          return null;
+        }
+      },
+    }),
+  ],
   secret: process.env.AUTH_SECRET,
   trustHost: true,
   session: { strategy: "jwt", maxAge: sessionLifetimeSeconds },
   jwt: { maxAge: sessionLifetimeSeconds },
-  pages: { signIn: "/" },
+  pages: { signIn: "/signin" },
   callbacks: {
-    async jwt({ token, account }) {
-      if (account) {
+    async jwt({ token, account, user }) {
+      if (account?.provider === "password") {
+        const candidate = user as
+          | { apiSessionToken?: unknown; apiSessionExpiresAt?: unknown }
+          | undefined;
+        if (
+          typeof candidate?.apiSessionToken !== "string" ||
+          typeof candidate?.apiSessionExpiresAt !== "number"
+        ) {
+          return null;
+        }
+        token.apiSessionToken = candidate.apiSessionToken;
+        token.apiSessionExpiresAt = candidate.apiSessionExpiresAt;
+        delete token.email;
+        delete token.name;
+        delete token.picture;
+      } else if (account) {
         if (account.provider !== "google" || !account.providerAccountId) {
           throw new Error("Unsupported identity provider");
         }
@@ -182,6 +262,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
 });
+
+export const isPasswordAuthConfigured = Boolean(
+  process.env.AUTH_URL &&
+    process.env.AUTH_SECRET &&
+    process.env.API_ASSERTION_PRIVATE_KEY &&
+    process.env.API_ASSERTION_KEY_ID &&
+    process.env.API_INTERNAL_ORIGIN,
+);
 
 export const isSignInConfigured = Boolean(
   googleConfigured &&

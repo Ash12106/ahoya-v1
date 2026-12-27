@@ -50,7 +50,23 @@ export default async function HomePage() {
                   Open your profile
                 </Link>
               ) : (
-                <AuthButtons configured={isSignInConfigured} />
+                <>
+                  <Link
+                    className="rounded-full bg-brand px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-hover"
+                    href="/signup"
+                  >
+                    Create account
+                  </Link>
+                  <Link
+                    className="rounded-full border border-line-cool-strong px-6 py-3 text-sm font-semibold transition hover:border-brand hover:text-brand"
+                    href="/signin"
+                  >
+                    Sign in
+                  </Link>
+                  {isSignInConfigured ? (
+                    <AuthButtons configured={isSignInConfigured} />
+                  ) : null}
+                </>
               )}
               {session ? <AuthButtons configured={isSignInConfigured} signedIn /> : null}
             </div>
@@ -58,18 +74,16 @@ export default async function HomePage() {
 
           <aside className="border-l-2 border-brand py-2 pl-5" aria-label="Account setup status">
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-soft">Account setup</p>
-            <p className="mt-2 text-lg font-medium">{session ? "Signed in" : "Google sign-in"}</p>
+            <p className="mt-2 text-lg font-medium">{session ? "Signed in" : "Email or Google sign-in"}</p>
             {session ? (
               <p className="mt-2 text-sm leading-6 text-muted-soft">
                 Your application session is active. Continue to your private profile settings.
               </p>
-            ) : isSignInConfigured ? (
-              <p className="mt-2 text-sm leading-6 text-muted-soft">
-                Continue with Google to create or access your account.
-              </p>
             ) : (
               <p className="mt-2 text-sm leading-6 text-muted-soft">
-                Sign-in setup is incomplete. Add the Google OAuth settings and API assertion keys to your ignored local .env file.
+                Create an account with email and password
+                {isSignInConfigured ? ", or continue with Google" : ""}. Then set up your
+                profile.
               </p>
             )}
           </aside>

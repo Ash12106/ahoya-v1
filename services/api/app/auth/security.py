@@ -34,6 +34,7 @@ class WebAssertion:
     google_subject: str
     replay_id: str
     expires_at: datetime
+    provider: str = "google"
 
 
 def session_token_hash(token: str) -> str:
@@ -120,14 +121,56 @@ def verify_web_assertion(token: str, settings: Settings) -> WebAssertion:
         or not isinstance(subject, str)
         or not subject
         or len(subject) > 255
-        or claims.get("provider") != "google"
+        or claims.get("provider") not in {"google", "password-auth"}
     ):
         raise InvalidAssertion
     return WebAssertion(
         google_subject=subject,
         replay_id=replay_id,
         expires_at=datetime.fromtimestamp(expires_at, UTC),
+        provider=str(claims["provider"]),
     )
+
+
+def hash_password(password: str) -> str:
+    """Hash a password with scrypt (stdlib, memory-hard) and a random salt."""
+    salt = secrets.token_bytes(16)
+    derived = hashlib.scrypt(
+        password.encode("utf-8"), salt=salt, n=2**17, r=8, p=1, dklen=32, maxmem=256 * 1024 * 1024
+    )
+    return (
+        "scrypt$131072$8$1$"
+        + base64.urlsafe_b64encode(salt).decode()
+        + "$"
+        + (base64.urlsafe_b64encode(derived).decode())
+    )
+
+
+def verify_password(password: str, stored: str) -> bool:
+    """Verify a password against a stored scrypt hash in constant time."""
+    try:
+        scheme, n, r, p, salt_b64, hash_b64 = stored.split("$")
+        if scheme != "scrypt":
+            return False
+        salt = base64.urlsafe_b64decode(salt_b64.encode())
+        expected = base64.urlsafe_b64decode(hash_b64.encode())
+        derived = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=salt,
+            n=int(n),
+            r=int(r),
+            p=int(p),
+            dklen=len(expected),
+            maxmem=256 * 1024 * 1024,
+        )
+    except (ValueError, TypeError):
+        return False
+    return secrets.compare_digest(derived, expected)
+
+
+# Verified against when no account exists, so login timing does not reveal
+# whether an email is registered.
+DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(24))
 
 
 def _pii_keys(settings: Settings) -> dict[str, bytes]:

@@ -64,6 +64,12 @@ class FakeCollection:
         document_id = str(document["_id"]) if "_id" in document else uuid4().hex
         if document_id in self.documents:
             raise DuplicateKeyError("duplicate key")
+        for field in ("email_hash", "google_subject"):
+            value = document.get(field)
+            if value is not None and any(
+                item.get(field) == value for item in self.documents.values()
+            ):
+                raise DuplicateKeyError("duplicate key")
         self.documents[document_id] = dict(document)
 
     async def find_one_and_update(
