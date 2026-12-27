@@ -1,35 +1,12 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Image from "next/image";
 import Link from "next/link";
 
 import { IdAssistedScreening } from "@/components/id-assisted-screening";
-
-type Profile = {
-  username: string | null;
-  display_name: string;
-  date_of_birth: string | null;
-  cover_alt_text: string;
-  contact_email: string | null;
-  phone_number: string | null;
-  updated_at: string | null;
-  avatar_media_present: boolean;
-  cover_media_present: boolean;
-};
-
-type ProfileResponse = {
-  profile: Profile | null;
-  contact_email_changes_remaining: number;
-  date_of_birth_collection_enabled: boolean;
-  minimum_age_years: number;
-  date_of_birth_consent_notice: string | null;
-  date_of_birth_consent_notice_version: string | null;
-  terms_of_service_notice_version: string;
-  privacy_notice_version: string;
-  terms_accepted: boolean;
-  privacy_accepted: boolean;
-};
+import { AccountExportSection } from "@/components/profile/account-export-section";
+import { ProfileMediaSection } from "@/components/profile/media-section";
+import type { Profile, ProfileResponse } from "@/components/profile/types";
 
 function latestEligibleBirthDate(minimumAgeYears: number): string {
   const now = new Date();
@@ -299,11 +276,11 @@ export function ProfileForm() {
   return (
     <section
       aria-labelledby="profile-heading"
-      className="profile-enter w-full max-w-3xl border border-[#d4d4d1] bg-[#f9f9f7] p-6 shadow-[0_24px_80px_-52px_rgba(0,0,0,0.45)] sm:p-10 lg:p-12"
+      className="profile-enter w-full max-w-3xl border border-line bg-surface-warm p-6 shadow-[0_24px_80px_-52px_rgba(0,0,0,0.45)] sm:p-10 lg:p-12"
     >
-      <div className="mb-9 border-b border-[#d4d4d1] pb-8 sm:mb-11 sm:pb-10">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#a90000]">
-          Your space <span className="mx-2 text-[#888986]">/</span> Profile settings
+      <div className="mb-9 border-b border-line pb-8 sm:mb-11 sm:pb-10">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">
+          Your space <span className="mx-2 text-muted-ghost">/</span> Profile settings
         </p>
         <h1
           className="mt-5 max-w-xl font-serif text-4xl font-medium leading-[1.02] tracking-[-0.045em] sm:text-6xl"
@@ -311,7 +288,7 @@ export function ProfileForm() {
         >
           Make your profile yours.
         </h1>
-        <p className="mt-5 max-w-xl text-base leading-7 text-[#51534f] sm:text-lg sm:leading-8">
+        <p className="mt-5 max-w-xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
           Your profile settings are private and saved to Ahoya’s MongoDB database.
         </p>
       </div>
@@ -323,7 +300,7 @@ export function ProfileForm() {
       {status === "Your profile was saved." ? (
         <p
           aria-live="polite"
-          className="mb-6 rounded-lg border border-[#b8d6bd] bg-[#f1f8f2] p-4 text-sm font-medium text-[#245b30]"
+          className="mb-6 rounded-lg border border-success-line bg-success-surface p-4 text-sm font-medium text-success"
           role="status"
         >
           Your profile was saved. Your changes are now stored.
@@ -331,17 +308,17 @@ export function ProfileForm() {
       ) : null}
 
       {!settings && !error ? (
-        <p className="text-sm text-[#59636a]">Loading profile settings…</p>
+        <p className="text-sm text-muted-soft">Loading profile settings…</p>
       ) : null}
 
       {error ? (
-        <p className="mb-6 rounded-lg bg-[#fff1f0] p-4 text-sm text-[#8a1212]" role="alert">
+        <p className="mb-6 rounded-lg bg-danger-surface p-4 text-sm text-danger" role="alert">
           {error}
         </p>
       ) : null}
 
       {settings && !collectionEnabled ? (
-        <div className="rounded-xl border border-[#e3d4b2] bg-[#fffaf0] p-5 text-sm leading-6 text-[#574625]" role="status">
+        <div className="rounded-xl border border-warning-line bg-warning-surface p-5 text-sm leading-6 text-warning-ink" role="status">
           The 16+ age check is currently disabled. You can save the rest of your profile now; date of birth will be enabled after its privacy notice and encryption settings are configured.
         </div>
       ) : null}
@@ -350,51 +327,14 @@ export function ProfileForm() {
         <>
           <form className="space-y-8" onSubmit={saveProfile}>
           <div className="grid gap-6 sm:grid-cols-2">
-          <div className="grid gap-6 border-y border-[#d4d4d1] py-6 sm:grid-cols-2">
-            {(["avatar", "cover"] as const).map((kind) => {
-              const present = kind === "avatar" ? avatarPresent : coverPresent;
-              const label = kind === "avatar" ? "Profile photo" : "Cover image";
-              const limit = kind === "avatar" ? "5 MB" : "10 MB";
-              return (
-                <div key={kind}>
-                  <label className="mb-2 block text-sm font-medium" htmlFor={`${kind}-upload`}>
-                    {label}
-                  </label>
-                  {present ? (
-                    <Image
-                      alt={kind === "avatar" ? "Your profile photo" : "Your cover image"}
-                      className="mb-3 max-h-48 w-full object-cover"
-                      height={192}
-                      key={`${kind}-${mediaVersion}`}
-                      src={`/api/profile/media/${kind}?v=${mediaVersion}`}
-                      unoptimized
-                      width={480}
-                    />
-                  ) : null}
-                  <input
-                    accept="image/jpeg,image/png,image/webp"
-                    className="block w-full text-sm"
-                    disabled={mediaBusy}
-                    id={`${kind}-upload`}
-                    onChange={(event) => {
-                      const file = event.currentTarget.files?.[0];
-                      if (file) void uploadMedia(kind, file);
-                      event.currentTarget.value = "";
-                    }}
-                    type="file"
-                  />
-                  <p className="mt-2 text-sm leading-6 text-[#59636a]">
-                    Private image storage. JPEG, PNG, or WebP up to {limit}; Ahoya converts it to WebP.
-                  </p>
-                  {present ? (
-                    <button className="mt-2 text-sm font-medium text-[#a90000] underline" disabled={mediaBusy} onClick={() => void deleteMedia(kind)} type="button">
-                      Remove {kind === "avatar" ? "photo" : "cover"}
-                    </button>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
+          <ProfileMediaSection
+            avatarPresent={avatarPresent}
+            coverPresent={coverPresent}
+            mediaBusy={mediaBusy}
+            mediaVersion={mediaVersion}
+            onDelete={(kind) => void deleteMedia(kind)}
+            onUpload={(kind, file) => void uploadMedia(kind, file)}
+          />
 
           <div>
             <label className="mb-2 block text-sm font-medium" htmlFor="username">
@@ -403,7 +343,7 @@ export function ProfileForm() {
             <input
               autoCapitalize="none"
               autoComplete="username"
-              className="w-full rounded-none border border-[#b9bbb7] bg-white px-4 py-3 text-base focus-visible:border-[#a90000]"
+              className="w-full rounded-none border border-line-strong bg-white px-4 py-3 text-base focus-visible:border-brand"
               id="username"
               maxLength={24}
               minLength={3}
@@ -413,7 +353,7 @@ export function ProfileForm() {
               spellCheck={false}
               value={username}
             />
-            <p className="mt-2 text-sm leading-6 text-[#59636a]">
+            <p className="mt-2 text-sm leading-6 text-muted-soft">
               Choose 3–24 letters, numbers, or underscores. Usernames are case-insensitive and
               must be unique.
             </p>
@@ -425,7 +365,7 @@ export function ProfileForm() {
             </label>
             <input
               autoComplete="name"
-              className="w-full rounded-none border border-[#b9bbb7] bg-white px-4 py-3 text-base focus-visible:border-[#a90000]"
+              className="w-full rounded-none border border-line-strong bg-white px-4 py-3 text-base focus-visible:border-brand"
               id="display-name"
               maxLength={80}
               onChange={(event) => setDisplayName(event.target.value)}
@@ -437,23 +377,23 @@ export function ProfileForm() {
 
           {collectionEnabled ? (
             <div>
-              <div className="space-y-5 border-y border-[#d4d4d1] py-7">
+              <div className="space-y-5 border-y border-line py-7">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#a90000]">Age screening</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">Age screening</p>
                   <h2 className="mt-2 font-serif text-2xl font-medium tracking-[-0.03em] sm:text-3xl">
                     {savedDateOfBirth ? "Your date of birth is locked." : "Read your date of birth from an ID."}
                   </h2>
-                  <p className="mt-3 max-w-2xl text-sm leading-6 text-[#51534f]">
+                  <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">
                     Ahoya alpha reads English text on an Aadhaar card, voter ID, or driving licence in this browser. OCR can be wrong and cannot authenticate your ID or prove it belongs to you. Your home address and ID number are not saved.
-                    {" "}<Link className="font-medium text-[#a90000] underline underline-offset-2" href="/id-processing">Read the ID processing notice.</Link>
+                    {" "}<Link className="font-medium text-brand underline underline-offset-2" href="/id-processing">Read the ID processing notice.</Link>
                   </p>
                 </div>
                 {!savedDateOfBirth ? (
                   <>
-                    <label className="flex items-start gap-3 text-sm leading-6 text-[#414a4f]">
+                    <label className="flex items-start gap-3 text-sm leading-6 text-ink-soft">
                       <input
                         checked={idProcessingConsent}
-                        className="mt-1 size-4 accent-[#a90000]"
+                        className="mt-1 size-4 accent-brand"
                         onChange={(event) => setIdProcessingConsent(event.target.checked)}
                         type="checkbox"
                       />
@@ -477,24 +417,24 @@ export function ProfileForm() {
                         </label>
                         <output
                           aria-live="polite"
-                          className="block w-full border border-[#b9bbb7] bg-white px-4 py-3 text-base"
+                          className="block w-full border border-line-strong bg-white px-4 py-3 text-base"
                           id="date-of-birth"
                         >
                           {dateOfBirth.split("-").reverse().join("-")}
                         </output>
                         {belowMinimumAge ? (
-                          <p className="mt-3 rounded-lg border border-[#e3d4b2] bg-[#fffaf0] p-4 text-sm leading-6 text-[#574625]" role="alert">
+                          <p className="mt-3 rounded-lg border border-warning-line bg-warning-surface p-4 text-sm leading-6 text-warning-ink" role="alert">
                             This date indicates that you are under {minimumAgeYears}. The guardian approval flow is not available in this alpha, so you cannot complete profile setup yet. Do not change your date to bypass the age check.
                           </p>
                         ) : null}
-                        <p className="mt-2 text-sm leading-6 text-[#59636a]">
+                        <p className="mt-2 text-sm leading-6 text-muted-soft">
                           Check this against your document. If the value is wrong, do not save it; select a clearer image and run OCR again. After saving, the date is locked.
                         </p>
                       </div>
                     ) : null}
                   </>
                 ) : (
-                  <p className="rounded-lg border border-[#d4d4d1] bg-white p-4 text-sm leading-6 text-[#51534f]">
+                  <p className="rounded-lg border border-line bg-white p-4 text-sm leading-6 text-muted">
                     Your saved date of birth is locked. Ahoya does not yet have an in-app correction or appeal route. Check the OCR result carefully before saving it.
                   </p>
                 )}
@@ -507,28 +447,28 @@ export function ProfileForm() {
               Cover image description
             </label>
             <input
-              className="w-full rounded-none border border-[#b9bbb7] bg-white px-4 py-3 text-base focus-visible:border-[#a90000]"
+              className="w-full rounded-none border border-line-strong bg-white px-4 py-3 text-base focus-visible:border-brand"
               id="cover-alt-text"
               maxLength={250}
               onChange={(event) => setCoverAltText(event.target.value)}
               value={coverAltText}
             />
-            <p className="mt-2 text-sm leading-6 text-[#59636a]">
+            <p className="mt-2 text-sm leading-6 text-muted-soft">
               This description is saved with your private cover image.
             </p>
           </div>
 
-          <div className="border-t border-[#d4d4d1] pt-7">
+          <div className="border-t border-line pt-7">
             <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#a90000]">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">
                   Private details
                 </p>
                 <h2 className="mt-2 font-serif text-2xl font-medium tracking-[-0.03em] sm:text-3xl">
                   Contact information
                 </h2>
               </div>
-              <p className="text-sm text-[#51534f]">
+              <p className="text-sm text-muted">
                 {settings?.contact_email_changes_remaining ?? 2} of 2 email changes available
               </p>
             </div>
@@ -539,14 +479,14 @@ export function ProfileForm() {
                 </label>
                 <input
                   autoComplete="email"
-                  className="w-full rounded-none border border-[#b9bbb7] bg-white px-4 py-3 text-base focus-visible:border-[#a90000]"
+                  className="w-full rounded-none border border-line-strong bg-white px-4 py-3 text-base focus-visible:border-brand"
                   id="contact-email"
                   maxLength={254}
                   onChange={(event) => setContactEmail(event.target.value)}
                   type="email"
                   value={contactEmail}
                 />
-                <p className="mt-2 text-sm leading-6 text-[#51534f]">
+                <p className="mt-2 text-sm leading-6 text-muted">
                   Private to you. No verification email is sent.
                 </p>
               </div>
@@ -556,7 +496,7 @@ export function ProfileForm() {
                 </label>
                 <input
                   autoComplete="tel"
-                  className="w-full rounded-none border border-[#b9bbb7] bg-white px-4 py-3 text-base focus-visible:border-[#a90000]"
+                  className="w-full rounded-none border border-line-strong bg-white px-4 py-3 text-base focus-visible:border-brand"
                   id="phone-number"
                   inputMode="tel"
                   maxLength={32}
@@ -564,101 +504,69 @@ export function ProfileForm() {
                   type="tel"
                   value={phoneNumber}
                 />
-                <p className="mt-2 text-sm leading-6 text-[#51534f]">
+                <p className="mt-2 text-sm leading-6 text-muted">
                   Include + and your country code. It is private; no SMS is sent.
                 </p>
               </div>
             </div>
-            <p className="mt-5 text-xs leading-5 text-[#686a66]">
+            <p className="mt-5 text-xs leading-5 text-muted-faint">
               Both fields are optional. Clear a field and save to remove it from your profile.
             </p>
-            <p className="mt-5 border-l-2 border-[#a90000] pl-4 text-sm leading-6 text-[#51534f]">
+            <p className="mt-5 border-l-2 border-brand pl-4 text-sm leading-6 text-muted">
               Ahoya uses Google sign-in. These contact details do not sign you in, link accounts,
               or recover a password.
             </p>
-            <p className="mt-2 text-xs leading-5 text-[#686a66]">
+            <p className="mt-2 text-xs leading-5 text-muted-faint">
               Contact email changes are limited to two in a rolling seven-day period.
             </p>
           </div>
 
           {collectionEnabled && notice && !savedDateOfBirth ? (
-            <p className="text-xs leading-5 text-[#686a66]">Notice: {notice}</p>
+            <p className="text-xs leading-5 text-muted-faint">Notice: {notice}</p>
           ) : null}
 
-          <div className="space-y-4 border-t border-[#d4d4d1] pt-6">
+          <div className="space-y-4 border-t border-line pt-6">
             <h2 className="text-sm font-semibold">Before you continue</h2>
-            <p className="rounded-lg border border-[#e3d4b2] bg-[#fffaf0] p-4 text-sm leading-6 text-[#574625]">
+            <p className="rounded-lg border border-warning-line bg-warning-surface p-4 text-sm leading-6 text-warning-ink">
               These are alpha draft notices. Aesthetica’s remaining company and contact details and independent legal review will be added in a future version.
             </p>
             {!settings?.terms_accepted ? (
-              <label className="flex items-start gap-3 text-sm leading-6 text-[#414a4f]">
+              <label className="flex items-start gap-3 text-sm leading-6 text-ink-soft">
                 <input
                   checked={termsAccepted}
-                  className="mt-1 size-4 accent-[#a90000]"
+                  className="mt-1 size-4 accent-brand"
                   onChange={(event) => setTermsAccepted(event.target.checked)}
                   type="checkbox"
                 />
-                <span>I agree to Ahoya’s alpha draft <Link className="font-medium text-[#a90000] underline underline-offset-2" href="/terms">Terms of Service</Link>.</span>
+                <span>I agree to Ahoya’s alpha draft <Link className="font-medium text-brand underline underline-offset-2" href="/terms">Terms of Service</Link>.</span>
               </label>
             ) : (
-              <p className="text-sm text-[#51534f]">You accepted the current Terms of Service.</p>
+              <p className="text-sm text-muted">You accepted the current Terms of Service.</p>
             )}
             {!settings?.privacy_accepted ? (
-              <label className="flex items-start gap-3 text-sm leading-6 text-[#414a4f]">
+              <label className="flex items-start gap-3 text-sm leading-6 text-ink-soft">
                 <input
                   checked={privacyAccepted}
-                  className="mt-1 size-4 accent-[#a90000]"
+                  className="mt-1 size-4 accent-brand"
                   onChange={(event) => setPrivacyAccepted(event.target.checked)}
                   type="checkbox"
                 />
-                <span>I have read Ahoya’s alpha draft <Link className="font-medium text-[#a90000] underline underline-offset-2" href="/privacy">Privacy Notice</Link>.</span>
+                <span>I have read Ahoya’s alpha draft <Link className="font-medium text-brand underline underline-offset-2" href="/privacy">Privacy Notice</Link>.</span>
               </label>
             ) : (
-              <p className="text-sm text-[#51534f]">You accepted the current Privacy Notice.</p>
+              <p className="text-sm text-muted">You accepted the current Privacy Notice.</p>
             )}
           </div>
 
           <button
-            className="rounded-none bg-[#a90000] px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#850000] disabled:cursor-wait disabled:bg-[#8d9295]"
+            className="rounded-none bg-brand px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:cursor-wait disabled:bg-disabled"
             disabled={saving || belowMinimumAge || (!settings?.terms_accepted && !termsAccepted) || (!settings?.privacy_accepted && !privacyAccepted) || (collectionEnabled && !savedDateOfBirth && !dateOfBirthFromOcr)}
             type="submit"
           >
             {saving ? "Saving…" : "Save profile"}
           </button>
           </form>
-          <section
-            aria-labelledby="account-export-heading"
-            className="mt-10 border-t border-[#d4d4d1] pt-8"
-          >
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#a90000]">
-                Your data
-              </p>
-              <h2
-                className="mt-3 font-serif text-2xl font-medium tracking-[-0.03em] sm:text-3xl"
-                id="account-export-heading"
-              >
-                Take a copy with you.
-              </h2>
-              <p
-                className="mt-3 text-sm leading-6 text-[#51534f]"
-                id="account-export-description"
-              >
-                Download the account, profile, and consent records Ahoya stores for you. Any saved
-                date of birth and private contact details are included. Google account data is
-                managed by Google and is not part of this export.
-              </p>
-            </div>
-            <button
-              aria-describedby="account-export-description"
-              className="mt-5 rounded-none border border-[#151515] px-6 py-3 text-sm font-semibold text-[#151515] transition-colors hover:bg-[#151515] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a90000] disabled:cursor-wait disabled:opacity-60"
-              disabled={exporting}
-              onClick={() => void downloadAccountExport()}
-              type="button"
-            >
-              {exporting ? "Preparing download…" : "Download account data (JSON)"}
-            </button>
-          </section>
+          <AccountExportSection exporting={exporting} onExport={() => void downloadAccountExport()} />
         </>
       ) : null}
     </section>

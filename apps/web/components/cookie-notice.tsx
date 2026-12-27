@@ -22,15 +22,15 @@ export function CookieNotice() {
   return (
     <aside
       aria-label="Cookie information"
-      className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-3xl flex-col gap-4 border border-[#d4d4d1] bg-[#fffefa] p-5 shadow-[0_20px_55px_-36px_rgba(0,0,0,0.55)] sm:flex-row sm:items-center sm:justify-between sm:p-6"
+      className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-3xl flex-col gap-4 border border-line bg-surface-cream p-5 shadow-[0_20px_55px_-36px_rgba(0,0,0,0.55)] sm:flex-row sm:items-center sm:justify-between sm:p-6"
       role="region"
     >
-      <p className="max-w-2xl text-sm leading-6 text-[#41433f]">
+      <p className="max-w-2xl text-sm leading-6 text-ink-warm">
         Ahoya uses essential cookies for sign-in and security. Optional analytics cookies are not
-        active. Read our <a className="font-semibold text-[#a90000] underline underline-offset-4" href="/cookies">cookie details</a>.
+        active. Read our <a className="font-semibold text-brand underline underline-offset-4" href="/cookies">cookie details</a>.
       </p>
       <button
-        className="shrink-0 border border-[#a90000] bg-[#a90000] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#850000]"
+        className="shrink-0 border border-brand bg-brand px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-hover"
         onClick={acknowledge}
         type="button"
       >

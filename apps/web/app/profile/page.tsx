@@ -13,8 +13,8 @@ export default async function ProfilePage() {
   if (!session) redirect("/");
 
   return (
-    <main className="flex min-h-screen flex-col bg-[#e7e7e4] text-[#151515]">
-      <header className="flex h-20 items-center justify-between border-b border-[#c7c7c3] px-6 sm:px-10">
+    <main className="flex min-h-screen flex-col bg-line-soft text-ink-strong">
+      <header className="flex h-20 items-center justify-between border-b border-line-warm px-6 sm:px-10">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between">
           <Link className="rounded-sm" href="/" aria-label="Ahoya home">
             <Image
