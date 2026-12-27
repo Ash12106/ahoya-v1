@@ -1,6 +1,7 @@
 export type Profile = {
   username: string | null;
   display_name: string;
+  bio: string;
   date_of_birth: string | null;
   cover_alt_text: string;
   contact_email: string | null;

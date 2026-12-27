@@ -18,8 +18,8 @@ export function AccountExportSection({ exporting, onExport }: Props) {
         </h2>
         <p className="mt-3 text-sm leading-6 text-muted" id="account-export-description">
           Download the account, profile, and consent records Ahoya stores for you. Any saved date
-          of birth and private contact details are included. Google account data is managed by
-          Google and is not part of this export.
+          of birth and private contact details are included. If you signed in with Google,
+          your Google account data is managed by Google and is not part of this export.
         </p>
       </div>
       <button

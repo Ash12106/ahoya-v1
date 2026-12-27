@@ -13,6 +13,7 @@ from pymongo.errors import PyMongoError
 from app.access import content_filter_allows, require_profile
 from app.auth.dependencies import AuthenticatedUser, require_user
 from app.rate_limit import enforce_shared_rate_limit
+from app.timestamps import iso_utc
 
 logger = logging.getLogger("ahoya.posts")
 router = APIRouter(prefix="/v1/posts", tags=["posts"])
@@ -35,11 +36,10 @@ class PostCreate(BaseModel):
 
 
 def public_post(document: dict[str, Any], author: dict[str, Any] | None) -> dict[str, Any]:
-    created_at = document.get("created_at")
     return {
         "id": document.get("_id"),
         "body": document.get("body"),
-        "created_at": created_at.isoformat() if isinstance(created_at, datetime) else None,
+        "created_at": iso_utc(document.get("created_at")),
         "author": {
             "username": author.get("username") if author else None,
             "display_name": author.get("display_name") if author else None,

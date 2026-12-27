@@ -20,6 +20,7 @@ function latestEligibleBirthDate(minimumAgeYears: number): string {
 export function ProfileForm() {
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [bio, setBio] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
@@ -96,6 +97,7 @@ export function ProfileForm() {
         if (data.profile) {
           setUsername(data.profile.username ?? "");
           setDisplayName(data.profile.display_name);
+          setBio(data.profile.bio ?? "");
           setContactEmail(data.profile.contact_email ?? "");
           setPhoneNumber(data.profile.phone_number ?? "");
           const storedDate = data.profile.date_of_birth ?? "";
@@ -161,6 +163,7 @@ export function ProfileForm() {
         body: JSON.stringify({
           username,
           display_name: displayName,
+          bio: bio.trim(),
           contact_email: contactEmail.trim() || null,
           phone_number: phoneNumber.trim() || null,
           ...(collectionEnabled && dateOfBirth.length > 0 && !savedDateOfBirth
@@ -210,6 +213,7 @@ export function ProfileForm() {
       );
       setUsername(data.profile.username ?? "");
       setDisplayName(data.profile.display_name);
+      setBio(data.profile.bio ?? "");
       setContactEmail(data.profile.contact_email ?? "");
       setPhoneNumber(data.profile.phone_number ?? "");
       const storedDate = data.profile.date_of_birth ?? "";
@@ -378,6 +382,22 @@ export function ProfileForm() {
           </div>
           </div>
 
+          <div>
+            <label className="mb-2 block text-sm font-medium" htmlFor="bio">
+              Bio <span className="font-normal text-muted-soft">(optional, shown on your public profile)</span>
+            </label>
+            <textarea
+              className="w-full resize-y rounded-none border border-line-strong bg-surface-warm px-4 py-3 text-base focus-visible:border-brand"
+              id="bio"
+              maxLength={280}
+              onChange={(event) => setBio(event.target.value)}
+              placeholder="A line or two about you"
+              rows={3}
+              value={bio}
+            />
+            <p className="mt-2 text-sm leading-6 text-muted-soft">{bio.length}/280. No email addresses or phone numbers.</p>
+          </div>
+
           {collectionEnabled ? (
             <div>
               <div className="space-y-5 border-y border-line py-7">
@@ -516,8 +536,10 @@ export function ProfileForm() {
               Both fields are optional. Clear a field and save to remove it from your profile.
             </p>
             <p className="mt-5 border-l-2 border-brand pl-4 text-sm leading-6 text-muted">
-              Ahoya uses Google sign-in. These contact details do not sign you in, link accounts,
-              or recover a password.
+              You sign in with the email and password you registered with, or with Google
+              when Google sign-in is configured. These private contact details do not sign
+              you in, link accounts, or recover a password, and no verification or
+              password-reset email is sent yet.
             </p>
             <p className="mt-2 text-xs leading-5 text-muted-faint">
               Contact email changes are limited to two in a rolling seven-day period.

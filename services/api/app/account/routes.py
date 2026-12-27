@@ -16,6 +16,7 @@ from app.auth.security import decrypt_date_of_birth, decrypt_profile_contact, en
 from app.config import Settings
 from app.profiles.media import delete_profile_media_objects
 from app.rate_limit import enforce_shared_rate_limit
+from app.timestamps import iso_utc
 
 logger = logging.getLogger("ahoya.account")
 router = APIRouter(prefix="/v1/account", tags=["account"])
@@ -23,11 +24,7 @@ router = APIRouter(prefix="/v1/account", tags=["account"])
 
 def _timestamp(value: object) -> str | None:
     """Serialize a stored MongoDB timestamp as an explicit UTC value."""
-    if not isinstance(value, datetime):
-        return None
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=UTC)
-    return value.astimezone(UTC).isoformat()
+    return iso_utc(value)
 
 
 def _history_timestamps(value: object) -> list[str]:
@@ -63,6 +60,7 @@ def _profile_export(profile: dict[str, Any], user_id: str, settings: Settings) -
     return {
         "username": _optional_text(profile.get("username")),
         "display_name": _optional_text(profile.get("display_name")),
+        "bio": _optional_text(profile.get("bio")) or "",
         "date_of_birth": date_of_birth.isoformat() if date_of_birth is not None else None,
         "contact_email": decrypt_profile_contact(profile, "contact_email", user_id, settings),
         "phone_number": decrypt_profile_contact(profile, "phone_number", user_id, settings),
@@ -253,7 +251,7 @@ async def request_dob_correction(
             "id": document["_id"],
             "requested_date_of_birth": payload.requested_date_of_birth.isoformat(),
             "status": "pending",
-            "created_at": document["created_at"].isoformat(),
+            "created_at": iso_utc(document["created_at"]),
         }
     }
 
@@ -275,9 +273,7 @@ async def list_dob_corrections(
                     "id": document.get("_id"),
                     "requested_date_of_birth": _requested_dob(document, user.user_id, request),
                     "status": document.get("status"),
-                    "created_at": created_at.isoformat()
-                    if isinstance(created_at, datetime)
-                    else None,
+                    "created_at": iso_utc(created_at),
                 }
             )
             if len(requests) >= 20:

@@ -21,6 +21,7 @@ from pymongo.errors import DuplicateKeyError, PyMongoError
 from app.access import content_filter_allows, require_profile
 from app.auth.dependencies import AuthenticatedUser, require_user
 from app.rate_limit import enforce_shared_rate_limit
+from app.timestamps import iso_utc
 
 logger = logging.getLogger("ahoya.moderation")
 router = APIRouter(prefix="/v1", tags=["moderation"])
@@ -229,7 +230,6 @@ async def _validate_report_target(
 
 
 def _public_report(document: dict[str, Any]) -> dict[str, Any]:
-    created_at = document.get("created_at")
     return {
         "id": document.get("_id"),
         "target_type": document.get("target_type"),
@@ -237,7 +237,7 @@ def _public_report(document: dict[str, Any]) -> dict[str, Any]:
         "reason": document.get("reason"),
         "note": document.get("note") or "",
         "status": document.get("status"),
-        "created_at": created_at.isoformat() if isinstance(created_at, datetime) else None,
+        "created_at": iso_utc(document.get("created_at")),
     }
 
 

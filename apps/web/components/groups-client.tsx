@@ -28,6 +28,7 @@ export function GroupsClient() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -36,7 +37,7 @@ export function GroupsClient() {
   const [transfer, setTransfer] = useState<Record<string, string>>({});
   const openRequest = useRef(0);
 
-  const load = useCallback(async (offset = 0) => {
+  const load = useCallback(async (offset = 0, preserveLocal = false) => {
     let data: { groups: Group[] } | null;
     try {
       data = await readJson<{ groups: Group[] }>(
@@ -50,7 +51,13 @@ export function GroupsClient() {
       if (offset === 0) setGroups([]);
       return;
     }
-    setGroups((current) => (offset === 0 || !current ? data.groups : [...current, ...data.groups]));
+    setGroups((current) => {
+      if (offset !== 0 && current) return [...current, ...data.groups];
+      if (!preserveLocal || !current) return data.groups;
+      const serverIds = new Set(data.groups.map((group) => group.id));
+      const localOnly = current.filter((group) => !serverIds.has(group.id));
+      return [...localOnly, ...data.groups];
+    });
   }, []);
 
   useEffect(() => {
@@ -61,6 +68,7 @@ export function GroupsClient() {
     if (busy || name.trim().length < 3) return;
     setBusy(true);
     setError(null);
+    setNotice(null);
     let response: Response;
     try {
       response = await fetch("/api/groups", {
@@ -84,9 +92,20 @@ export function GroupsClient() {
       );
       return;
     }
+    const data = (await response.json().catch(() => null)) as { group?: Group } | null;
+    if (data?.group) {
+      const created = data.group;
+      setGroups((current) => [
+        created,
+        ...(current ?? []).filter((group) => group.id !== created.id),
+      ]);
+      setNotice(`Group "${created.name}" created. It is at the top of the list below.`);
+    } else {
+      setNotice("Group created. It is at the top of the list below.");
+    }
     setName("");
     setDescription("");
-    await load();
+    await load(0, true);
   }
 
   async function membership(group: Group) {
@@ -139,7 +158,7 @@ export function GroupsClient() {
     await load();
   }
 
-  async function openPosts(group: Group, offset = 0) {
+  async function openPosts(group: Group, offset = 0, preserveLocal = false) {
     const ticket = ++openRequest.current;
     setOpenId(group.id);
     if (offset === 0) setDraft("");
@@ -159,7 +178,13 @@ export function GroupsClient() {
       if (offset === 0) setPosts([]);
       return;
     }
-    setPosts((current) => (offset === 0 ? data.posts : [...current, ...data.posts]));
+    setPosts((current) => {
+      if (offset !== 0) return [...current, ...data.posts];
+      if (!preserveLocal) return data.posts;
+      const serverIds = new Set(data.posts.map((item) => item.id));
+      const localOnly = current.filter((item) => !serverIds.has(item.id));
+      return [...localOnly, ...data.posts];
+    });
   }
 
   async function post(group: Group) {
@@ -187,13 +212,31 @@ export function GroupsClient() {
       );
       return;
     }
+    const data = (await response.json().catch(() => null)) as { post?: Post } | null;
+    if (data?.post) {
+      const created = data.post;
+      setPosts((current) => [
+        created,
+        ...current.filter((item) => item.id !== created.id),
+      ]);
+    }
     setDraft("");
-    await openPosts(group);
+    setNotice("Post published to the group.");
+    await openPosts(group, 0, true);
   }
 
   return (
     <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-8">
       <h1 className="text-3xl font-semibold tracking-tight text-ink">Groups</h1>
+      {notice ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-4 rounded-2xl border border-success-line bg-success-surface p-4 text-sm font-medium text-success"
+        >
+          {notice}
+        </p>
+      ) : null}
       <div className="mt-6 rounded-2xl border border-line-cool bg-surface-warm p-4">
         <label className="text-sm font-medium text-ink" htmlFor="group-name">
           Start a group

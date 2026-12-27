@@ -17,7 +17,7 @@ export function StoriesClient() {
   const [notice, setNotice] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (preserveLocal = false) => {
     let response: Response;
     try {
       response = await fetch("/api/stories", { cache: "no-store" });
@@ -33,7 +33,12 @@ export function StoriesClient() {
     }
     try {
       const data = (await response.json()) as { stories: Story[] };
-      setStories(data.stories);
+      setStories((current) => {
+        if (!preserveLocal || !current) return data.stories;
+        const serverIds = new Set(data.stories.map((story) => story.id));
+        const localOnly = current.filter((story) => !serverIds.has(story.id));
+        return [...localOnly, ...data.stories];
+      });
     } catch {
       setError("Stories could not load. Try again.");
       setStories([]);
@@ -79,11 +84,20 @@ export function StoriesClient() {
     const body = draft.trim();
     if (!body || posting) return;
     setPosting(true);
-    const response = await fetch("/api/stories", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body }),
-    });
+    setError(null);
+    setNotice(null);
+    let response: Response;
+    try {
+      response = await fetch("/api/stories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body }),
+      });
+    } catch {
+      setPosting(false);
+      setError("Story could not be published. Check your connection and try again.");
+      return;
+    }
     setPosting(false);
     if (!response.ok) {
       setError(
@@ -93,9 +107,18 @@ export function StoriesClient() {
       );
       return;
     }
+    const data = (await response.json().catch(() => null)) as { story?: Story } | null;
+    if (data?.story) {
+      const created = data.story;
+      setStories((current) => [
+        created,
+        ...(current ?? []).filter((story) => story.id !== created.id),
+      ]);
+    }
     setDraft("");
     setError(null);
-    await load();
+    setNotice("Story published.");
+    await load(true);
   }
 
   return (

@@ -20,19 +20,11 @@ from app.auth.dependencies import AuthenticatedUser, require_user
 from app.moderation.routes import blocked_user_ids
 from app.posts.routes import PostCreate
 from app.rate_limit import enforce_shared_rate_limit
+from app.timestamps import iso_utc
 
 logger = logging.getLogger("ahoya.stories")
 router = APIRouter(prefix="/v1/stories", tags=["stories"])
 STORY_LIFETIME = timedelta(hours=24)
-
-
-def _iso(value: object) -> str | None:
-    if not isinstance(value, datetime):
-        return None
-    # MongoDB returns naive UTC datetimes; label them so clients do not
-    # parse the expiry as local time.
-    aware = value if value.tzinfo is not None else value.replace(tzinfo=UTC)
-    return aware.isoformat()
 
 
 def _public_story(
@@ -42,8 +34,8 @@ def _public_story(
         "id": document.get("_id"),
         "body": document.get("body"),
         "is_mine": document.get("author_user_id") == user_id,
-        "created_at": _iso(document.get("created_at")),
-        "expires_at": _iso(document.get("expires_at")),
+        "created_at": iso_utc(document.get("created_at")),
+        "expires_at": iso_utc(document.get("expires_at")),
         "author": {
             "username": author.get("username") if author else None,
             "display_name": author.get("display_name") if author else None,
