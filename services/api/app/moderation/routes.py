@@ -108,7 +108,7 @@ async def create_block(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    await require_profile(database, user.user_id)
+    await require_profile(database, user.user_id, request.app.state.settings)
     other = await _profile_by_username(database, payload.username)
     if other["user_id"] == user.user_id:
         raise HTTPException(status_code=422, detail="cannot_block_self")
@@ -250,7 +250,7 @@ async def create_report(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    await require_profile(database, user.user_id)
+    await require_profile(database, user.user_id, request.app.state.settings)
     if payload.note and not content_filter_allows(payload.note):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")
     reported_user_id = await _validate_report_target(

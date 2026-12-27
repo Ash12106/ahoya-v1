@@ -88,7 +88,7 @@ async def create_conversation(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    await require_profile(database, user.user_id)
+    await require_profile(database, user.user_id, request.app.state.settings)
     other = await database["profiles"].find_one(
         {"username": payload.username},
         projection={"user_id": 1, "username": 1, "display_name": 1},
@@ -205,7 +205,7 @@ async def create_message(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    await require_profile(database, user.user_id)
+    await require_profile(database, user.user_id, request.app.state.settings)
     conversation = await _require_participant(database, conversation_id, user.user_id)
     from app.moderation.routes import is_blocked_between
 

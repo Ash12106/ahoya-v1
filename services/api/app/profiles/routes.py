@@ -77,11 +77,16 @@ class ProfileUpdate(BaseModel):
             raise ValueError("Date of birth must use YYYY-MM-DD")
         return value
 
-    @field_validator("display_name")
+    @field_validator("display_name", "cover_alt_text")
     @classmethod
     def reject_control_characters(cls, value: str) -> str:
         if any(unicodedata.category(character) in {"Cc", "Cs"} for character in value):
-            raise ValueError("Display name contains unsupported characters")
+            raise ValueError("Profile text contains unsupported characters")
+        # Public fields get the same contact-detail filter as posts.
+        if re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", value) or re.search(
+            r"(?:\+?\d[\s()-]*){10,}", value
+        ):
+            raise ValueError("Profile text cannot include contact details")
         return value
 
     @model_validator(mode="after")
@@ -93,13 +98,6 @@ class ProfileUpdate(BaseModel):
             if not meets_minimum_age(self.date_of_birth, today):
                 raise ValueError("Ahoya accounts require a minimum age of 16")
         return self
-
-    @field_validator("cover_alt_text")
-    @classmethod
-    def reject_alt_text_control_characters(cls, value: str) -> str:
-        if any(unicodedata.category(character) in {"Cc", "Cs"} for character in value):
-            raise ValueError("Cover description contains unsupported characters")
-        return value
 
     @field_validator("contact_email", mode="before")
     @classmethod
@@ -457,7 +455,7 @@ async def update_profile(
                 "contact_email_change_history": contact_email_history,
                 **encrypted_dob,
                 **(
-                    {"date_of_birth_source": "on_device_ocr"}
+                    {"date_of_birth_source": "self_declared"}
                     if payload.date_of_birth is not None and existing_dob is None
                     else {}
                 ),

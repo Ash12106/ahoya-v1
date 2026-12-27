@@ -258,3 +258,18 @@ def test_moderation_authz_edges() -> None:
         )
     finally:
         web.__exit__(None, None, None)
+
+
+def test_consent_withdrawal_restricts_social_routes() -> None:
+    web, _mongo, alice, bob = _setup()
+    try:
+        assert web.get("/v1/posts", headers=alice).status_code == 200
+        withdrawn = web.post(
+            "/v1/consents/withdraw", headers=alice, json={"purpose": "terms_of_service"}
+        )
+        assert withdrawn.status_code == 200, withdrawn.text
+        assert web.get("/v1/posts", headers=alice).status_code == 403
+        assert web.post("/v1/posts", headers=alice, json={"body": "hi"}).status_code == 403
+        assert web.get("/v1/posts", headers=bob).status_code == 200
+    finally:
+        web.__exit__(None, None, None)

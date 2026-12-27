@@ -69,12 +69,9 @@ async def create_post(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    profile = await database["profiles"].find_one(
-        {"user_id": user.user_id},
-        projection={"username": 1, "display_name": 1},
-    )
-    if profile is None or not profile.get("username"):
-        raise HTTPException(status_code=403, detail="profile_required")
+    from app.groups.routes import require_profile
+
+    profile = await require_profile(database, user.user_id, request.app.state.settings)
     if not content_filter_allows(payload.body):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")
     await enforce_shared_rate_limit(
@@ -108,7 +105,10 @@ async def list_posts(
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> dict[str, Any]:
     database = request.app.state.database
+    from app.groups.routes import require_profile
     from app.moderation.routes import blocked_user_ids
+
+    await require_profile(database, user.user_id, request.app.state.settings)
 
     hidden = await blocked_user_ids(database, user.user_id)
     try:

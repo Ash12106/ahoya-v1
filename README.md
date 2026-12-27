@@ -45,7 +45,7 @@ For Phase 1 Google sign-in, API-session keys, DOB-consent gates, and the availab
 
 ## Verification
 
-Current proven counts: 72 API tests and 5 web unit tests passing locally, plus lint, typecheck, and production build. Counts change as features land; CI is the source of truth.
+Current proven counts: 73 API tests and 5 web unit tests passing locally, plus lint, typecheck, and production build. Counts change as features land; CI is the source of truth.
 
 API checks from `services/api`:
 

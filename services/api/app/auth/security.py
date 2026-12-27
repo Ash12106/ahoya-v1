@@ -132,7 +132,7 @@ def verify_web_assertion(token: str, settings: Settings) -> WebAssertion:
 
 def _pii_keys(settings: Settings) -> dict[str, bytes]:
     try:
-        raw: Any = json.loads(settings.pii_encryption_keys)
+        raw: Any = json.loads(settings.pii_encryption_keys.get_secret_value())
     except (json.JSONDecodeError, TypeError) as exc:
         raise ValueError("PII encryption configuration is unavailable") from exc
     if not isinstance(raw, dict) or not raw or len(raw) > 8:

@@ -39,13 +39,33 @@ class GroupCreate(BaseModel):
         return _clean_text(value)
 
 
-async def require_profile(database: Any, user_id: str) -> dict[str, Any]:
+async def require_profile(database: Any, user_id: str, settings: Any = None) -> dict[str, Any]:
+    """Completed profile plus active terms/privacy consent.
+
+    Withdrawal must restrict use, not only erase data: without active
+    consent the member cannot use social routes until they re-consent.
+    """
     profile = await database["profiles"].find_one(
         {"user_id": user_id},
         projection={"username": 1, "display_name": 1},
     )
     if profile is None or not profile.get("username"):
         raise HTTPException(status_code=403, detail="profile_required")
+    versions = {
+        "terms_of_service": getattr(settings, "terms_of_service_notice_version", None),
+        "privacy_notice": getattr(settings, "privacy_notice_version", None),
+    }
+    for purpose, version in versions.items():
+        query: dict[str, Any] = {
+            "user_id": user_id,
+            "purpose": purpose,
+            "withdrawn_at": {"$exists": False},
+        }
+        if version:
+            query["notice_version"] = version
+        accepted = await database["consent_events"].find_one(query)
+        if accepted is None:
+            raise HTTPException(status_code=403, detail="consent_required")
     return dict(profile)
 
 
@@ -85,7 +105,7 @@ async def create_group(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    await require_profile(database, user.user_id)
+    await require_profile(database, user.user_id, request.app.state.settings)
     if not content_filter_allows(payload.name) or not content_filter_allows(payload.description):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")
     await enforce_shared_rate_limit(
@@ -149,7 +169,7 @@ async def join_group(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    await require_profile(database, user.user_id)
+    await require_profile(database, user.user_id, request.app.state.settings)
     group = await _get_group(database, group_id)
     if user.user_id not in _members(group):
         await enforce_shared_rate_limit(
@@ -257,7 +277,7 @@ async def create_group_post(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    profile = await require_profile(database, user.user_id)
+    profile = await require_profile(database, user.user_id, request.app.state.settings)
     await _require_member(database, group_id, user.user_id)
     if not content_filter_allows(payload.body):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")
