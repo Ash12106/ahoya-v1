@@ -102,7 +102,7 @@ export function IdAssistedScreening({ disabled, onBeforeProcess, onExtracted }: 
       </label>
       <input
         accept="image/jpeg,image/png,image/webp"
-        className="block w-full text-sm file:mr-3 file:rounded-sm file:border file:border-[#b9bbb7] file:bg-white file:px-4 file:py-2 file:font-medium"
+        className="block w-full text-sm file:mr-3 file:rounded-sm file:border file:border-line-strong file:bg-white file:px-4 file:py-2 file:font-medium"
         disabled={disabled || busy}
         id="government-id-image"
         onChange={(event) => void recognizeImage(event)}
@@ -110,16 +110,16 @@ export function IdAssistedScreening({ disabled, onBeforeProcess, onExtracted }: 
       />
       {busy ? (
         <div aria-live="polite" className="space-y-2" role="status">
-          <div className="h-1.5 overflow-hidden bg-[#e4e5e2]" aria-hidden="true">
-            <div className="h-full bg-[#a90000] transition-[width]" style={{ width: `${progress}%` }} />
+          <div className="h-1.5 overflow-hidden bg-surface-dim" aria-hidden="true">
+            <div className="h-full bg-brand transition-[width]" style={{ width: `${progress}%` }} />
           </div>
-          <p className="text-sm text-[#51534f]">{message} {progress > 0 ? `${progress}%` : ""}</p>
+          <p className="text-sm text-muted">{message} {progress > 0 ? `${progress}%` : ""}</p>
         </div>
       ) : message ? (
-        <p aria-live="polite" className="text-sm text-[#245b30]" role="status">{message}</p>
+        <p aria-live="polite" className="text-sm text-success" role="status">{message}</p>
       ) : null}
-      {error ? <p className="text-sm text-[#8a1212]" role="alert">{error}</p> : null}
-      <p className="text-sm leading-6 text-[#51534f]">
+      {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
+      <p className="text-sm leading-6 text-muted">
         Alpha OCR recognizes English text in the browser. Ahoya does not upload or save the ID image, ID number, or home address. OCR can be wrong and cannot prove that an ID is genuine or belongs to you.
       </p>
     </div>

@@ -24,7 +24,7 @@ function inlineText(value: string): ReactNode[] {
     if (link) {
       const href = link[2];
       if (href.startsWith("/") || href.startsWith("https://")) {
-        return <a className="text-[#a90000] underline underline-offset-2" href={href} key={key}>{link[1]}</a>;
+        return <a className="text-brand underline underline-offset-2" href={href} key={key}>{link[1]}</a>;
       }
     }
     return <Fragment key={key}>{part.replaceAll("**", "")}</Fragment>;
@@ -39,14 +39,14 @@ function renderMarkdown(markdown: string): ReactNode[] {
 
   const flushParagraph = () => {
     if (paragraph.length) {
-      blocks.push(<p className="mt-4 text-sm leading-7 text-[#414a4f]" key={`p-${blocks.length}`}>{inlineText(paragraph.join(" "))}</p>);
+      blocks.push(<p className="mt-4 text-sm leading-7 text-ink-soft" key={`p-${blocks.length}`}>{inlineText(paragraph.join(" "))}</p>);
       paragraph = [];
     }
   };
   const flushList = () => {
     if (list.length) {
       blocks.push(
-        <ul className="mt-4 list-disc space-y-2 pl-6 text-sm leading-7 text-[#414a4f]" key={`ul-${blocks.length}`}>
+        <ul className="mt-4 list-disc space-y-2 pl-6 text-sm leading-7 text-ink-soft" key={`ul-${blocks.length}`}>
           {list.map((item) => <li key={`${blocks.length}-${item.slice(0, 24)}`}>{inlineText(item)}</li>)}
         </ul>,
       );
@@ -91,16 +91,16 @@ function renderMarkdown(markdown: string): ReactNode[] {
 export function LegalDocumentPage({ fileName }: { fileName: string }) {
   const document = readFileSync(legalFilePath(fileName), "utf8");
   return (
-    <main className="min-h-screen bg-[#e7e7e4] px-5 py-8 text-[#151515] sm:px-10 sm:py-14">
+    <main className="min-h-screen bg-line-soft px-5 py-8 text-ink-strong sm:px-10 sm:py-14">
       <div className="mx-auto w-full max-w-4xl">
         <header className="mb-8 flex items-center justify-between">
           <Link aria-label="Ahoya home" className="rounded-sm" href="/">
             <Image alt="" className="h-10 w-auto" height={130} src="/ahoya-logo.png" unoptimized width={254} />
           </Link>
-          <Link className="text-sm font-medium text-[#51534f] underline underline-offset-4" href="/profile">Back to onboarding</Link>
+          <Link className="text-sm font-medium text-muted underline underline-offset-4" href="/profile">Back to onboarding</Link>
         </header>
-        <article className="border border-[#d4d4d1] bg-[#f9f9f7] px-6 py-8 shadow-[0_24px_80px_-52px_rgba(0,0,0,0.45)] sm:px-12 sm:py-12">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#a90000]">Aesthetica · Ahoya alpha</p>
+        <article className="border border-line bg-surface-warm px-6 py-8 shadow-[0_24px_80px_-52px_rgba(0,0,0,0.45)] sm:px-12 sm:py-12">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">Aesthetica · Ahoya alpha</p>
           <div className="mt-7">{renderMarkdown(document)}</div>
         </article>
       </div>
