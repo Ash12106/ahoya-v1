@@ -4,7 +4,7 @@
 **Plan date:** 2026-11-24
 **Repository:** Ahoya v2, Phase 0 foundation
 
-**Implementation status:** The core sign-in/session and profile slice is implemented. A read-only JSON export now streams the authenticated user's stored account, profile, and consent records; media paths will be added with the media slice. Google sign-in and profile persistence have been confirmed by the user. The user selected a free self-declared 16+ age check instead of third-party verification. DOB collection remains disabled pending the privacy notice, encryption key and backup-retention details. Media, deletion, and final security/privacy/accessibility reviews remain outstanding.
+**Implementation status:** Google sign-in, profile persistence, owner-scoped JSON export, and the first private R2 media slice are implemented. R2 accepts owner-authenticated avatar and cover uploads, enforces byte limits, decodes and re-encodes images, stores private objects, and provides authenticated read/remove routes. The user selected a free self-declared 16+ age check instead of third-party verification. DOB collection remains disabled pending the privacy notice, encryption key and backup-retention details. Durable orphan cleanup, account deletion, and final security/privacy/accessibility reviews remain outstanding.
 
 ## Roles
 
@@ -88,12 +88,11 @@ These are new proposed collections/documents; names and fields are not inferred 
 | Collection | Minimum proposed fields | Required indexes / controls |
 |---|---|---|
 | users | _id, google_subject, status, created_at, updated_at | Unique google_subject; never key by email |
-| profiles | user_id, username, display_name, encrypted_date_of_birth_self_declared, encrypted_contact_email, encrypted_phone_number, contact_email_change_history, avatar_asset_id, cover_asset_id, cover_alt_text, created_at, updated_at | Unique user_id and unique lowercase username; contact values encrypted with owner/field-bound AES-GCM; email change limit checked in a Mongo transaction; field allowlist and date validation |
+| profiles | user_id, username, display_name, encrypted_date_of_birth_self_declared, encrypted_contact_email, encrypted_phone_number, contact_email_change_history, avatar_media, cover_media, media_cleanup_pending, cover_alt_text, created_at, updated_at | Unique user_id and unique lowercase username; contact values encrypted with owner/field-bound AES-GCM; email change limit checked in a Mongo transaction; owner-scoped media keys and field allowlist |
 | auth_sessions | token_hash, user_id, created_at, expires_at, revoked_at | Unique token_hash; TTL on expires_at; check revocation and expiry on every request |
 | auth_assertion_replays | jti_hash, expires_at | Unique jti_hash; TTL cleanup; insert must fail on replay |
 | account_deletion_intents | intent_id_hash, user_id, session_id, expires_at, consumed_at | Unique intent hash; TTL cleanup; one active intent per session, expires after ten minutes |
 | auth_reauth_proofs | proof_hash, intent_id_hash, user_id, session_id, expires_at, consumed_at | Unique proof hash; TTL cleanup; atomically consume once and bind to the current intent/user/session |
-| profile_assets | user_id, slot, object_key, content_type, byte_size, status, expires_at, timestamps | Unique object key; owner/slot/status/expiry lookup; pending and replaced assets expire and are cleaned up |
 | consent_events | user_id, purpose, scope, notice_version, provider_terms_version, consented_at, withdrawn_at | Purpose-specific consent; no blanket consent; delete with account unless an approved legal exception applies |
 | account_deletion_jobs | opaque deletion_id, token_hash, user_id, generated_object_keys, provider_revocations, status, attempts, next_attempt_at, lease_until, timestamps | Atomic worker lease/index; no DOB/name in job; erase user_id/object keys/provider references at completion; retain a minimal completion tombstone for a proposed 30 days |
 
@@ -119,8 +118,9 @@ All JSON errors keep the Phase 0 envelope: code, message, request_id. Protected 
 | GET /v1/callbacks/digilocker | Validate one-time state, retrieve provider status/result, persist only approved fields, then redirect to a fixed configured web origin. This distinct static path cannot be confused with an attempt ID route. |
 | GET /v1/verifications/digilocker/{attempt_id} | Read the caller’s own verification-attempt status. |
 | DELETE /v1/verifications/digilocker/current | Revoke the provider request where supported and remove the current verified result; retain only a minimal withdrawal event. |
-| POST /v1/profiles/me/media/{slot_or_asset_id} | With slot avatar or cover, stream the upload through the API; enforce request and file limits before writing to R2; validate/re-encode then activate. |
-| GET /v1/profiles/me/media/{asset_id} | Authorise ownership and stream the caller’s active image from private R2 without returning a signed URL. |
+| PUT /v1/profiles/me/media/{avatar|cover} | Stream a bounded image through the authenticated BFF; validate and re-encode before replacing that owner's private R2 object. |
+| GET /v1/profiles/me/media/{avatar|cover} | Authorise ownership and stream that private image without returning a signed URL. |
+| DELETE /v1/profiles/me/media/{avatar|cover} | Remove the owner's selected image and enqueue failed object cleanup for retry on the next media mutation. |
 | GET /v1/account/export | Return a private, non-cacheable JSON export of account/profile fields, decrypted DOB/name for that owner, verification status, and consent/withdrawal history. Include IDs and authenticated BFF paths for active avatar/cover files; those files remain available through the owner-authorised media read route. |
 | DELETE /v1/account | Require body {confirm: true, intent_id, reauth_proof}; verify and atomically consume the proof and matching intent; create one active durable deletion job per account, revoke sessions immediately and return 202 Accepted with an opaque deletion receipt. |
 | GET /v1/account/deletions/{deletion_id} | Return deletion status only when the caller presents the matching deletion receipt token. |
@@ -192,7 +192,7 @@ DOB, verified name and private contact details use application-layer authenticat
 1. **Account/session vertical slice:** pinned Auth.js v5 dependency and Google provider; convert local MongoDB to a single-node replica set without resetting its existing foundation collections; verify the configured real DB’s transaction support read-only; signed server assertion; FastAPI session validation; users/auth_sessions indexes; login/logout UI; invalid/replay/expiry tests.
 2. **Profile vertical slice:** Mongo-backed profile create/read/edit; incomplete/empty/loading/error states; DOB/display-name validation; private encrypted contact email and phone; rolling email-change cap; authenticated owner checks; no sample runtime data.
 3. **Age-gate vertical slice:** require an encrypted self-declared DOB when enabled; enforce the 16+ threshold on the API; show the active notice and record consent; do not use external verification providers.
-4. **Media vertical slice:** private R2 configuration, size-limited API streaming, image verification/re-encoding, profile slot update, authenticated read route, orphan cleanup and UI previews. Requires bucket/account details.
+4. **Media vertical slice:** private R2 configuration, size-limited API streaming, image verification/re-encoding, profile slot update, authenticated read/remove routes and UI previews are implemented. Durable background cleanup and live upload verification against the user's R2 token remain to be completed after credentials are configured.
 5. **Privacy/accessibility/operations slice:** export/deletion lifecycle, retention notes, user-facing consent/status copy marked for legal review, accessible forms, deployment secrets and operational documentation.
 
 Each slice includes its schema/index, API, UI, tests and documentation before it is considered complete. Dependencies are pinned in lockfiles and justified. No paid plan, production traffic, or external service usage that can incur cost is enabled without the user’s approval.

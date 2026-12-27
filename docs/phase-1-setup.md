@@ -15,9 +15,27 @@ Phase 1 stores account and profile records in the configured MongoDB database. I
 | `GET` | `/v1/account/export` | Stream the signed-in user's account, profile, and consent records as a private JSON download |
 | `GET` | `/v1/profiles/me` | Read the signed-in user's profile from MongoDB |
 | `PATCH` | `/v1/profiles/me` | Save a unique username, display name, and cover description; when enabled, also requires consented self-declared DOB meeting the 16+ minimum |
+| `PUT` | `/v1/profiles/me/media/{avatar|cover}` | Owner-authenticated image upload; accepts JPEG, PNG or WebP, limits avatar to 5 MiB and cover to 10 MiB, then re-encodes to WebP and stores it privately in R2 |
+| `GET` | `/v1/profiles/me/media/{avatar|cover}` | Stream the signed-in owner's private image from R2; no public URL is returned |
+| `DELETE` | `/v1/profiles/me/media/{avatar|cover}` | Remove the signed-in owner's image |
 | `POST` | `/v1/consents` | Record versioned DOB consent before accepting DOB data |
 
-Browser code calls the Next.js BFF (`/api/profile`, `/api/consents`, `/api/account/export`). It never receives the API bearer token. `/v1/auth/sessions` accepts only a short-lived EdDSA assertion from the web service and must not be called by browser JavaScript. The export endpoint is owner-scoped, streams directly to the BFF, sets `Cache-Control: private, no-store`, and does not persist an export object.
+Browser code calls the Next.js BFF (`/api/profile`, `/api/profile/media/{avatar|cover}`, `/api/consents`, `/api/account/export`). It never receives the API bearer token or an R2 URL. Media upload bodies stream through the BFF and API with enforced size limits. The API verifies the actual image contents, rejects unsupported formats and re-encodes accepted images before writing to R2. MongoDB stores the owner-scoped object key and verified metadata. Media and export responses set `Cache-Control: private, no-store`.
+
+## Cloudflare R2 media configuration
+
+Create a Cloudflare R2 API token with **Object Read & Write** permission scoped to the `ahoya-media` bucket only. The API needs write, read and delete access to replace and remove the user's profile images. Keep the bucket's public access disabled. If a token was created with access to all buckets, revoke it and create a bucket-scoped token.
+
+Put the credentials in the ignored root `.env`, never in chat or source control:
+
+```dotenv
+R2_ACCOUNT_ID=your_cloudflare_account_id
+R2_BUCKET_NAME=ahoya-media
+R2_ACCESS_KEY_ID=your_r2_access_key_id
+R2_SECRET_ACCESS_KEY=your_r2_secret_access_key
+```
+
+For this Ahoya Cloudflare account, `R2_ACCOUNT_ID` is `bad24ae12db24d701ef842640b88b85c`. The bucket and account ID may be present without credentials while storage is being configured; uploads return `503` until both credential values are set. Compose passes these variables only to the API. Production deployments must set the same four values as API environment secrets.
 
 Usernames are required during profile setup, stored in lowercase, and unique across profiles. Use 3–24 ASCII letters, numbers, or underscores. MongoDB enforces uniqueness, including concurrent profile updates; a conflict returns HTTP `409` with code `USERNAME_UNAVAILABLE`. After the initial username selection, users can change it at most twice in a rolling seven-day period; further changes return `429 USERNAME_CHANGE_LIMIT` and a `Retry-After` header.
 
@@ -76,4 +94,4 @@ When `MONGODB_URI` points to Atlas, the API runs the same preflight against the 
 
 ## Not enabled yet
 
-Google sign-in requires the OAuth credentials and signing key pair above. DOB registration remains disabled until the notice, encryption and backup-retention gates are met. No identity-provider integration is used for the age check. R2 media requires a Cloudflare account ID, private bucket name, and bucket-scoped access key/secret in local or deployment secrets. No sample profiles or age claims are fabricated. The JSON export currently includes records stored for the account, profile, and consent history; active media paths will be included after the media slice exists. Account deletion and the re-authentication flow are still in implementation and are not advertised as available endpoints.
+Google sign-in requires the OAuth credentials and signing key pair above. DOB registration remains disabled until the notice, encryption and backup-retention gates are met. No identity-provider integration is used for the age check. R2 profile media is implemented but remains unavailable until its credentials are configured. The JSON export includes active media paths, which remain accessible only through owner-authenticated routes. No sample profiles or age claims are fabricated. Account deletion and the re-authentication flow are still in implementation and are not advertised as available endpoints.

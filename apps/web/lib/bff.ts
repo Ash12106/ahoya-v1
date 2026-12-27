@@ -132,3 +132,78 @@ export async function forwardJson(
     );
   }
 }
+
+export async function forwardProfileMedia(
+  request: NextRequest,
+  kind: string,
+  method: "GET" | "PUT" | "DELETE",
+  body?: ReadableStream<Uint8Array>,
+  maxBytes?: number,
+): Promise<NextResponse> {
+  if (kind !== "avatar" && kind !== "cover") {
+    return NextResponse.json(
+      { code: "NOT_FOUND", message: "Media not found" },
+      { status: 404, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  const token = await apiSessionToken(request);
+  const base = apiOrigin();
+  if (!token) {
+    return NextResponse.json(
+      { code: "UNAUTHENTICATED", message: "Authentication required" },
+      { status: 401, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  if (!base) {
+    return NextResponse.json(
+      { code: "SERVICE_UNAVAILABLE", message: "Service temporarily unavailable" },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
+  let totalBytes = 0;
+  const boundedBody = body && maxBytes !== undefined
+    ? body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          totalBytes += chunk.byteLength;
+          if (totalBytes > maxBytes) {
+            throw new RangeError("profile_media_body_too_large");
+          }
+          controller.enqueue(chunk);
+        },
+      }))
+    : body;
+  try {
+    const upstream = await fetch(`${base}/v1/profiles/me/media/${kind}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(boundedBody
+          ? { "Content-Type": request.headers.get("content-type") ?? "application/octet-stream" }
+          : {}),
+      },
+      ...(boundedBody ? { body: boundedBody, duplex: "half" as const } : {}),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    });
+    const headers = new Headers({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
+    if (method === "GET" && upstream.ok) {
+      headers.set("Content-Type", "image/webp");
+      return new NextResponse(upstream.body, { status: upstream.status, headers });
+    }
+    if (upstream.status === 204) return new NextResponse(null, { status: 204, headers });
+    const data: unknown = await upstream.json().catch(() => null);
+    return NextResponse.json(data ?? { code: "SERVICE_UNAVAILABLE", message: "Service temporarily unavailable" }, { status: upstream.status, headers });
+  } catch (error) {
+    if (error instanceof RangeError && error.message === "profile_media_body_too_large") {
+      return NextResponse.json(
+        { code: "PAYLOAD_TOO_LARGE", message: "Image is too large" },
+        { status: 413, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    return NextResponse.json(
+      { code: "SERVICE_UNAVAILABLE", message: "Service temporarily unavailable" },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+}

@@ -27,6 +27,7 @@ from app.krawl.middleware import KrawlMiddleware
 from app.krawl.service import KrawlService
 from app.logging_config import configure_logging
 from app.middleware import RequestIdMiddleware, SecurityHeadersMiddleware
+from app.profiles.media import router as profile_media_router
 from app.profiles.routes import router as profiles_router
 
 logger = logging.getLogger("ahoya.startup")
@@ -113,6 +114,7 @@ def create_app(
     app.include_router(account_router)
     app.include_router(consents_router)
     app.include_router(profiles_router)
+    app.include_router(profile_media_router)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_error_handler)
     app.add_exception_handler(Exception, unexpected_error_handler)

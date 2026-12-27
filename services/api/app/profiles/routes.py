@@ -221,6 +221,8 @@ async def get_profile(
             "display_name": profile.get("display_name"),
             "date_of_birth": dob.isoformat() if dob is not None else None,
             "cover_alt_text": profile.get("cover_alt_text", ""),
+            "avatar_media_present": isinstance(profile.get("avatar_media"), dict),
+            "cover_media_present": isinstance(profile.get("cover_media"), dict),
             "contact_email": contact_email,
             "phone_number": phone_number,
             "updated_at": updated_at.isoformat() if isinstance(updated_at, datetime) else None,

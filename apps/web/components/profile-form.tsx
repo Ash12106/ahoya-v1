@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Image from "next/image";
 
 type Profile = {
   username: string | null;
@@ -10,6 +11,8 @@ type Profile = {
   contact_email: string | null;
   phone_number: string | null;
   updated_at: string | null;
+  avatar_media_present: boolean;
+  cover_media_present: boolean;
 };
 
 type ProfileResponse = {
@@ -44,6 +47,48 @@ export function ProfileForm() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [avatarPresent, setAvatarPresent] = useState(false);
+  const [coverPresent, setCoverPresent] = useState(false);
+  const [mediaVersion, setMediaVersion] = useState(0);
+
+  async function uploadMedia(kind: "avatar" | "cover", file: File) {
+    setError(null);
+    setMediaBusy(true);
+    try {
+      const response = await fetch(`/api/profile/media/${kind}`, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!response.ok) throw new Error("Upload failed");
+      if (kind === "avatar") setAvatarPresent(true);
+      else setCoverPresent(true);
+      setMediaVersion((version) => version + 1);
+      setStatus(`${kind === "avatar" ? "Profile photo" : "Cover image"} saved privately.`);
+    } catch {
+      setError("Image upload failed. Check the image type and size, then try again.");
+    } finally {
+      setMediaBusy(false);
+    }
+  }
+
+  async function deleteMedia(kind: "avatar" | "cover") {
+    setError(null);
+    setMediaBusy(true);
+    try {
+      const response = await fetch(`/api/profile/media/${kind}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Delete failed");
+      if (kind === "avatar") setAvatarPresent(false);
+      else setCoverPresent(false);
+      setMediaVersion((version) => version + 1);
+      setStatus(`${kind === "avatar" ? "Profile photo" : "Cover image"} removed.`);
+    } catch {
+      setError("That image could not be removed. Try again later.");
+    } finally {
+      setMediaBusy(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -65,6 +110,8 @@ export function ProfileForm() {
           setDateOfBirth(storedDate);
           setSavedDateOfBirth(storedDate);
           setCoverAltText(data.profile.cover_alt_text);
+          setAvatarPresent(data.profile.avatar_media_present);
+          setCoverPresent(data.profile.cover_media_present);
         }
         setStatus(
           data.date_of_birth_collection_enabled
@@ -246,6 +293,52 @@ export function ProfileForm() {
         <>
           <form className="space-y-8" onSubmit={saveProfile}>
           <div className="grid gap-6 sm:grid-cols-2">
+          <div className="grid gap-6 border-y border-[#d4d4d1] py-6 sm:grid-cols-2">
+            {(["avatar", "cover"] as const).map((kind) => {
+              const present = kind === "avatar" ? avatarPresent : coverPresent;
+              const label = kind === "avatar" ? "Profile photo" : "Cover image";
+              const limit = kind === "avatar" ? "5 MB" : "10 MB";
+              return (
+                <div key={kind}>
+                  <label className="mb-2 block text-sm font-medium" htmlFor={`${kind}-upload`}>
+                    {label}
+                  </label>
+                  {present ? (
+                    <Image
+                      alt={kind === "avatar" ? "Your profile photo" : "Your cover image"}
+                      className="mb-3 max-h-48 w-full object-cover"
+                      height={192}
+                      key={`${kind}-${mediaVersion}`}
+                      src={`/api/profile/media/${kind}?v=${mediaVersion}`}
+                      unoptimized
+                      width={480}
+                    />
+                  ) : null}
+                  <input
+                    accept="image/jpeg,image/png,image/webp"
+                    className="block w-full text-sm"
+                    disabled={mediaBusy}
+                    id={`${kind}-upload`}
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      if (file) void uploadMedia(kind, file);
+                      event.currentTarget.value = "";
+                    }}
+                    type="file"
+                  />
+                  <p className="mt-2 text-sm leading-6 text-[#59636a]">
+                    Private image storage. JPEG, PNG, or WebP up to {limit}; Ahoya converts it to WebP.
+                  </p>
+                  {present ? (
+                    <button className="mt-2 text-sm font-medium text-[#a90000] underline" disabled={mediaBusy} onClick={() => void deleteMedia(kind)} type="button">
+                      Remove {kind === "avatar" ? "photo" : "cover"}
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
           <div>
             <label className="mb-2 block text-sm font-medium" htmlFor="username">
               Username
@@ -321,7 +414,7 @@ export function ProfileForm() {
               value={coverAltText}
             />
             <p className="mt-2 text-sm leading-6 text-[#59636a]">
-              You can add a cover image after media storage is configured.
+              This description is saved with your private cover image.
             </p>
           </div>
 
