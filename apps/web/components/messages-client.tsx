@@ -164,7 +164,7 @@ export function MessagesClient() {
   return (
     <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-8">
       <h1 className="text-3xl font-semibold tracking-tight text-ink">Messages</h1>
-      <div className="mt-6 rounded-2xl border border-line-cool bg-white p-4">
+      <div className="mt-6 rounded-2xl border border-line-cool bg-surface-warm p-4">
         <label className="text-sm font-medium text-ink" htmlFor="dm-username">
           Message a member by username
         </label>
@@ -204,7 +204,7 @@ export function MessagesClient() {
           {conversations.map((conversation) => (
             <li
               key={conversation.id}
-              className="rounded-2xl border border-line-cool bg-white p-5"
+              className="rounded-2xl border border-line-cool bg-surface-warm p-5"
             >
               <button
                 type="button"

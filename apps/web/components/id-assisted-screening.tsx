@@ -102,7 +102,7 @@ export function IdAssistedScreening({ disabled, onBeforeProcess, onExtracted }: 
       </label>
       <input
         accept="image/jpeg,image/png,image/webp"
-        className="block w-full text-sm file:mr-3 file:rounded-sm file:border file:border-line-strong file:bg-white file:px-4 file:py-2 file:font-medium"
+        className="block w-full text-sm file:mr-3 file:rounded-sm file:border file:border-line-strong file:bg-surface-warm file:px-4 file:py-2 file:font-medium"
         disabled={disabled || busy}
         id="government-id-image"
         onChange={(event) => void recognizeImage(event)}

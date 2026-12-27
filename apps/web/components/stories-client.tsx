@@ -102,7 +102,7 @@ export function StoriesClient() {
     <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-8">
       <h1 className="text-3xl font-semibold tracking-tight text-ink">Stories</h1>
       <p className="mt-2 text-sm text-muted-soft">Text stories are visible to every signed-in member and disappear after 24 hours.</p>
-      <div className="mt-6 rounded-2xl border border-line-cool bg-white p-4">
+      <div className="mt-6 rounded-2xl border border-line-cool bg-surface-warm p-4">
         <label className="text-sm font-medium text-ink" htmlFor="story-body">
           Share a story
         </label>
@@ -146,7 +146,7 @@ export function StoriesClient() {
       ) : (
         <ul className="mt-8 space-y-4">
           {stories.map((story) => (
-            <li key={story.id} className="rounded-2xl border border-line-cool bg-white p-5">
+            <li key={story.id} className="rounded-2xl border border-line-cool bg-surface-warm p-5">
               <p className="text-sm font-semibold text-ink">
                 {story.author.display_name ?? story.author.username ?? "Ahoya member"}
                 {story.author.username ? (

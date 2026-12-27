@@ -117,7 +117,7 @@ export function SafetyClient() {
           {blocks.map((block) => (
             <li
               key={block.username ?? "member"}
-              className="flex items-center justify-between rounded-2xl border border-line-cool bg-white p-4"
+              className="flex items-center justify-between rounded-2xl border border-line-cool bg-surface-warm p-4"
             >
               <span className="text-sm font-medium text-ink">
                 {block.display_name ?? block.username} @{block.username}
@@ -143,7 +143,7 @@ export function SafetyClient() {
           ) : (
             <ul className="mt-3 space-y-3">
               {reports.map((report) => (
-                <li key={report.id} className="rounded-2xl border border-line-cool bg-white p-4">
+                <li key={report.id} className="rounded-2xl border border-line-cool bg-surface-warm p-4">
                   <p className="text-sm font-medium text-ink">
                     {report.target_type} report: {report.reason}
                     {report.reported_username ? ` about @${report.reported_username}` : ""}

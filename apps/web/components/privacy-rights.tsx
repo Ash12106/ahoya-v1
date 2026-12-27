@@ -84,7 +84,7 @@ export function PrivacyRights() {
   return (
     <section
       aria-labelledby="privacy-rights-heading"
-      className="mx-auto mt-10 w-full max-w-3xl rounded-2xl border border-line-cool bg-white p-6"
+      className="mx-auto mt-10 w-full max-w-3xl rounded-2xl border border-line-cool bg-surface-warm p-6"
     >
       <h2 id="privacy-rights-heading" className="text-xl font-semibold text-ink">
         Privacy rights
