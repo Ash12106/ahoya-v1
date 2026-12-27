@@ -14,6 +14,7 @@ from pymongo.errors import PyMongoError
 from app.auth.dependencies import AuthenticatedUser, require_user
 from app.auth.security import decrypt_date_of_birth, decrypt_profile_contact
 from app.config import Settings
+from app.profiles.media import delete_profile_media_objects
 from app.rate_limit import enforce_shared_rate_limit
 
 logger = logging.getLogger("ahoya.account")
@@ -290,7 +291,13 @@ async def delete_account(
     if payload.confirm_username != expected:
         raise HTTPException(status_code=422, detail="confirmation_mismatch")
     deleted: dict[str, int] = {}
+    # Media first: if object erasure fails, nothing else is removed.
+    deleted["media_objects"] = await delete_profile_media_objects(
+        database, request.app.state.settings, user.user_id
+    )
     try:
+        # Deactivate first so no new session can start during the cascade.
+        await database["users"].update_one({"_id": user.user_id}, {"$set": {"status": "deleting"}})
         # Groups owned by the caller go with their posts; membership elsewhere ends.
         owned_cursor = database["groups"].find({"owner_user_id": user.user_id})
         owned_ids = []
