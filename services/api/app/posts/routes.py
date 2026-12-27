@@ -48,7 +48,7 @@ class PostCreate(BaseModel):
         return value
 
 
-def _public_post(document: dict[str, Any], author: dict[str, Any] | None) -> dict[str, Any]:
+def public_post(document: dict[str, Any], author: dict[str, Any] | None) -> dict[str, Any]:
     created_at = document.get("created_at")
     return {
         "id": document.get("_id"),
@@ -97,7 +97,7 @@ async def create_post(
         logger.warning("post_create_failed", extra={"error_type": type(exc).__name__})
         raise HTTPException(status_code=503) from exc
     response.headers["Cache-Control"] = "private, no-store"
-    return {"post": _public_post(document, profile)}
+    return {"post": public_post(document, profile)}
 
 
 @router.get("")
@@ -111,7 +111,7 @@ async def list_posts(
     database = request.app.state.database
     try:
         cursor = database["posts"].find(
-            {}, projection={"author_user_id": 1, "body": 1, "created_at": 1}
+            {"group_id": None}, projection={"author_user_id": 1, "body": 1, "created_at": 1}
         )
         documents = []
         async for document in cursor.sort("created_at", -1):
@@ -135,7 +135,7 @@ async def list_posts(
     response.headers["Cache-Control"] = "private, no-store"
     return {
         "posts": [
-            _public_post(document, authors.get(str(document.get("author_user_id"))))
+            public_post(document, authors.get(str(document.get("author_user_id"))))
             for document in documents
         ]
     }

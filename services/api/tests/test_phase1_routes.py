@@ -40,6 +40,17 @@ class FakeCursor:
         self.closed = True
 
 
+def _matches(document: dict[str, Any], name: str, value: Any) -> bool:
+    actual = document.get(name)
+    if isinstance(value, dict) and "$exists" in value:
+        return (name in document) == value["$exists"]
+    if isinstance(value, dict) and "$gt" in value:
+        return actual is not None and actual > value["$gt"]
+    if isinstance(actual, list) and not isinstance(value, list):
+        return value in actual
+    return actual == value
+
+
 class FakeCollection:
     def __init__(self) -> None:
         self.documents: dict[str, dict[str, Any]] = {}
@@ -100,7 +111,7 @@ class FakeCollection:
                         matched = False
                     if "$gt" in value and (actual is None or actual <= value["$gt"]):
                         matched = False
-                elif actual != value:
+                elif not _matches(document, name, value):
                     matched = False
             if matched:
                 return dict(document)
@@ -124,7 +135,7 @@ class FakeCollection:
             [
                 dict(document)
                 for document in self.documents.values()
-                if all(document.get(name) == value for name, value in query.items())
+                if all(_matches(document, name, value) for name, value in query.items())
             ]
         )
 
@@ -137,15 +148,30 @@ class FakeCollection:
         session: object | None = None,
     ) -> None:
         del session
-        key = str(query.get("_id", query.get("user_id", "")))
-        document = self.documents.get(key)
+        document = next(
+            (
+                item
+                for item in self.documents.values()
+                if all(_matches(item, name, value) for name, value in query.items())
+            ),
+            None,
+        )
         if document is None and upsert:
-            document = dict(update.get("$setOnInsert", {}))
+            key = str(query.get("_id", query.get("user_id", uuid4().hex)))
+            document = {"_id": key, **dict(update.get("$setOnInsert", {}))}
             self.documents[key] = document
         if document is not None:
             document.update(update.get("$set", {}))
             for field in update.get("$unset", {}):
                 document.pop(field, None)
+            for field, value in update.get("$addToSet", {}).items():
+                current = document.setdefault(field, [])
+                if value not in current:
+                    current.append(value)
+            for field, value in update.get("$pull", {}).items():
+                current = document.get(field)
+                if isinstance(current, list):
+                    document[field] = [item for item in current if item != value]
 
 
 class FakeDatabase:
@@ -226,13 +252,15 @@ def make_settings(enabled: bool = True) -> tuple[Settings, Ed25519PrivateKey]:
     return settings, private_key
 
 
-def make_assertion(private_key: Ed25519PrivateKey) -> str:
+def make_assertion(
+    private_key: Ed25519PrivateKey, subject: str = "google-subject-for-route-test"
+) -> str:
     issued_at = int(datetime.now(UTC).timestamp())
     return jwt.encode(
         {
             "iss": "ahoya-web",
             "aud": "ahoya-api",
-            "sub": "google-subject-for-route-test",
+            "sub": subject,
             "provider": "google",
             "jti": uuid4().hex + uuid4().hex,
             "iat": issued_at,
