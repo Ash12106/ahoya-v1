@@ -45,6 +45,7 @@ class ReportTarget(StrEnum):
     MESSAGE = "message"
     GROUP = "group"
     USER = "user"
+    STORY = "story"
 
 
 class ReportCreate(BaseModel):
@@ -215,6 +216,15 @@ async def _validate_report_target(
             raise HTTPException(status_code=404, detail="target_not_found")
         owner = group.get("owner_user_id")
         return owner if isinstance(owner, str) else None
+    if target_type is ReportTarget.STORY:
+        story = await database["stories"].find_one({"_id": target_id})
+        expires_at = story.get("expires_at") if story is not None else None
+        if isinstance(expires_at, datetime) and expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        if story is None or not isinstance(expires_at, datetime) or expires_at <= datetime.now(UTC):
+            raise HTTPException(status_code=404, detail="target_not_found")
+        author = story.get("author_user_id")
+        return author if isinstance(author, str) else None
     profile = await _profile_by_username(database, target_id)
     return str(profile["user_id"])
 
@@ -303,9 +313,12 @@ async def _moderator_report(database: Any, document: dict[str, Any]) -> dict[str
         )
         report["reported_username"] = profile.get("username") if profile else None
     target_id = document.get("target_id")
-    collection = {"post": "posts", "message": "messages", "group": "groups"}.get(
-        str(document.get("target_type"))
-    )
+    collection = {
+        "post": "posts",
+        "message": "messages",
+        "group": "groups",
+        "story": "stories",
+    }.get(str(document.get("target_type")))
     if collection and isinstance(target_id, str):
         target = await database[collection].find_one({"_id": target_id})
         if target is not None:

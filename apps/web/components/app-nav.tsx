@@ -13,6 +13,7 @@ export function AppNav() {
         <nav aria-label="Primary" className="flex items-center gap-5 text-sm font-medium text-muted-soft">
           <Link className="hover:text-brand" href="/feed">Feed</Link>
           <Link className="hover:text-brand" href="/groups">Groups</Link>
+          <Link className="hover:text-brand" href="/stories">Stories</Link>
           <Link className="hover:text-brand" href="/messages">Messages</Link>
           <Link className="hover:text-brand" href="/safety">Safety</Link>
           <Link className="hover:text-brand" href="/profile">Your profile</Link>

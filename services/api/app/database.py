@@ -218,3 +218,17 @@ async def ensure_moderation_indexes(database: AsyncDatabase[dict[str, object]]) 
             ),
         ]
     )
+
+
+async def ensure_story_indexes(database: AsyncDatabase[dict[str, object]]) -> None:
+    """Stories expire in the database too, not only in list queries."""
+    await database["stories"].create_indexes(
+        [
+            IndexModel(
+                [("expires_at", ASCENDING)],
+                expireAfterSeconds=0,
+                name="stories_expiry_ttl",
+            ),
+            IndexModel([("created_at", DESCENDING)], name="stories_created_desc"),
+        ]
+    )
