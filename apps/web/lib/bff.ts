@@ -86,6 +86,11 @@ export function invalidJsonResponse(status = 400): NextResponse {
   );
 }
 
+export function originTokenHeaders(): Record<string, string> {
+  const token = process.env.CLOUDFLARE_ORIGIN_TOKEN;
+  return token ? { "x-ahoya-origin-token": token } : {};
+}
+
 export async function forwardJson(
   request: NextRequest,
   path: string,
@@ -111,6 +116,7 @@ export async function forwardJson(
       method,
       headers: {
         Authorization: `Bearer ${token}`,
+        ...originTokenHeaders(),
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body,
@@ -178,6 +184,7 @@ export async function forwardProfileMedia(
       method,
       headers: {
         Authorization: `Bearer ${token}`,
+        ...originTokenHeaders(),
         ...(boundedBody
           ? { "Content-Type": request.headers.get("content-type") ?? "application/octet-stream" }
           : {}),
