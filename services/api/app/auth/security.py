@@ -187,8 +187,11 @@ def _pii_keys(settings: Settings) -> dict[str, bytes]:
         if not isinstance(encoded, str) or not encoded:
             raise ValueError("PII encryption configuration is invalid")
         try:
-            padded = encoded + "=" * (-len(encoded) % 4)
-            decoded = base64.urlsafe_b64decode(padded.encode("ascii"))
+            if len(encoded) == 64 and all(c in "0123456789abcdefABCDEF" for c in encoded):
+                decoded = bytes.fromhex(encoded)
+            else:
+                padded = encoded + "=" * (-len(encoded) % 4)
+                decoded = base64.urlsafe_b64decode(padded.encode("ascii"))
         except ValueError as exc:
             raise ValueError("PII encryption configuration is invalid") from exc
         if len(decoded) != 32:
