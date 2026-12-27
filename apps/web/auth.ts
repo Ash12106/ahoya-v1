@@ -65,7 +65,12 @@ async function createApiSession(googleSubject: string): Promise<{
   const assertion = createWebAssertion(googleSubject);
   const response = await fetch(`${apiOrigin()}/v1/auth/sessions`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${assertion}` },
+    headers: {
+      Authorization: `Bearer ${assertion}`,
+      ...(process.env.CLOUDFLARE_ORIGIN_TOKEN
+        ? { "x-ahoya-origin-token": process.env.CLOUDFLARE_ORIGIN_TOKEN }
+        : {}),
+    },
     cache: "no-store",
     signal: AbortSignal.timeout(5000),
   });
@@ -97,7 +102,12 @@ async function revokeApiSession(apiSessionToken: string): Promise<void> {
   try {
     const response = await fetch(`${apiOrigin()}/v1/auth/sessions/current`, {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${apiSessionToken}` },
+      headers: {
+        Authorization: `Bearer ${apiSessionToken}`,
+        ...(process.env.CLOUDFLARE_ORIGIN_TOKEN
+          ? { "x-ahoya-origin-token": process.env.CLOUDFLARE_ORIGIN_TOKEN }
+          : {}),
+      },
       cache: "no-store",
       signal: AbortSignal.timeout(3000),
     });
