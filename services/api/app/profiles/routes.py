@@ -192,14 +192,10 @@ async def get_profile(
             "date_of_birth_collection_enabled": settings.dob_collection_enabled,
             "minimum_age_years": MINIMUM_AGE_YEARS,
             "date_of_birth_consent_notice": (
-                settings.dob_collection_notice_text
-                if settings.dob_collection_enabled
-                else None
+                settings.dob_collection_notice_text if settings.dob_collection_enabled else None
             ),
             "date_of_birth_consent_notice_version": (
-                settings.dob_collection_notice_version
-                if settings.dob_collection_enabled
-                else None
+                settings.dob_collection_notice_version if settings.dob_collection_enabled else None
             ),
             **active_consents,
             "terms_of_service_notice_version": settings.terms_of_service_notice_version,
@@ -211,12 +207,8 @@ async def get_profile(
             if any(key in profile for key in ("dob_key_id", "dob_nonce", "dob_ciphertext"))
             else None
         )
-        contact_email = decrypt_profile_contact(
-            profile, "contact_email", user.user_id, settings
-        )
-        phone_number = decrypt_profile_contact(
-            profile, "phone_number", user.user_id, settings
-        )
+        contact_email = decrypt_profile_contact(profile, "contact_email", user.user_id, settings)
+        phone_number = decrypt_profile_contact(profile, "phone_number", user.user_id, settings)
     except ValueError as exc:
         logger.error("profile_pii_decrypt_failed", extra={"field": "profile_contact"})
         raise HTTPException(status_code=503) from exc
@@ -240,14 +232,10 @@ async def get_profile(
         "date_of_birth_collection_enabled": settings.dob_collection_enabled,
         "minimum_age_years": MINIMUM_AGE_YEARS,
         "date_of_birth_consent_notice": (
-            settings.dob_collection_notice_text
-            if settings.dob_collection_enabled
-            else None
+            settings.dob_collection_notice_text if settings.dob_collection_enabled else None
         ),
         "date_of_birth_consent_notice_version": (
-            settings.dob_collection_notice_version
-            if settings.dob_collection_enabled
-            else None
+            settings.dob_collection_notice_version if settings.dob_collection_enabled else None
         ),
         **active_consents,
         "terms_of_service_notice_version": settings.terms_of_service_notice_version,

@@ -468,11 +468,14 @@ def test_dob_collection_gate_allows_basic_profile_but_blocks_dob() -> None:
             ("terms_of_service", "terms-alpha-v1"),
             ("privacy_notice", "privacy-alpha-v1"),
         ):
-            assert web.post(
-                "/v1/consents",
-                headers=headers,
-                json={"purpose": purpose, "notice_version": notice_version, "consented": True},
-            ).status_code == 201
+            assert (
+                web.post(
+                    "/v1/consents",
+                    headers=headers,
+                    json={"purpose": purpose, "notice_version": notice_version, "consented": True},
+                ).status_code
+                == 201
+            )
         basic_profile = web.patch(
             "/v1/profiles/me",
             headers=headers,
