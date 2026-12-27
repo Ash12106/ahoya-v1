@@ -85,7 +85,10 @@ export function MessagesClient() {
     try {
       data = (await response.json()) as { messages: Message[] };
     } catch {
-      if (ticket === openRequest.current) setError("Messages could not load.");
+      if (ticket === openRequest.current) {
+        setError("Messages could not load.");
+        if (offset === 0) setMessages([]);
+      }
       return;
     }
     if (ticket === openRequest.current) {
