@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 type PublicProfile = {
   username: string;
   display_name: string;
+  bio: string;
   cover_alt_text: string;
   member_since: string | null;
 };
@@ -67,7 +68,9 @@ export function PublicProfileClient({ username }: { username: string }) {
         </div>
         <h1 className="mt-5 text-3xl font-semibold tracking-tight text-ink">{profile.display_name}</h1>
         <p className="mt-1 text-sm text-muted-soft">@{profile.username}</p>
-        {profile.cover_alt_text ? (
+        {profile.bio ? (
+          <p className="mt-4 whitespace-pre-wrap text-base leading-7 text-ink">{profile.bio}</p>
+        ) : profile.cover_alt_text ? (
           <p className="mt-4 text-base leading-7 text-ink">{profile.cover_alt_text}</p>
         ) : null}
         {profile.member_since ? (

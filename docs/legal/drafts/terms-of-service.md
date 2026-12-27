@@ -13,7 +13,7 @@ Ahoya is operated by **Aesthetica** (the “Operator”). Additional company and
 
 ## 2. Eligibility and accounts
 
-Ahoya is intended to launch for people in India. Users must provide accurate information, keep access credentials secure, and use only accounts they are authorised to use. The current alpha supports Google sign-in. Email/password sign-in, email verification, and password recovery are not implemented.
+Ahoya is intended to launch for people in India. Users must provide accurate information, keep access credentials secure, and use only accounts they are authorised to use. The current alpha supports email/password accounts and, only when it is configured for the deployment, Google sign-in. Email verification and password-reset mail are not configured yet, so a forgotten password cannot currently be recovered by email; users must keep their password safe.
 
 The requested guardian approval and account-controls flow is not implemented. The current profile API rejects a date of birth showing the person is under 16. Do not treat this alpha as supporting under-16 accounts or as having an implemented guardian process.
 

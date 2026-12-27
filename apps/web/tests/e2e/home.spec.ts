@@ -88,6 +88,10 @@ test("protected pages send signed-out members to sign-in with a callback", async
   await expect(page).toHaveURL(/\/signin\?callbackUrl=\/feed$/);
   await expect(page.getByRole("heading", { name: "Sign in to Ahoya" })).toBeVisible();
 
+  await page.goto("/onboarding");
+  await expect(page).toHaveURL(/\/signin\?callbackUrl=\/onboarding$/);
+  await expect(page.getByRole("heading", { name: "Sign in to Ahoya" })).toBeVisible();
+
   await page.goto("/u/Some_User");
   await expect(page).toHaveURL(/\/signin\?callbackUrl=%2Fu%2Fsome_user$/);
 });
@@ -145,4 +149,27 @@ test("legal pages hydrate under the CSP nonce and metadata routes respond", asyn
   expect(icon.headers()["content-type"]).toContain("image/svg+xml");
   const sitemap = await request.get("/sitemap.xml");
   expect(sitemap.status()).toBe(200);
+});
+
+test("sign-up form collects name and consent and states mail limits honestly", async ({ page }) => {
+  await page.goto("/signup");
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  await expect(page.getByLabel(/I accept the terms of service/)).toBeVisible();
+  await expect(page.getByLabel(/I accept the privacy notice/)).toBeVisible();
+  await expect(page.getByRole("main")).toContainText(
+    "Email verification and password-reset mail are not configured yet",
+  );
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
+});
+
+test("privacy and terms describe email/password accounts accurately", async ({ page }) => {
+  for (const path of ["/privacy", "/terms"]) {
+    await page.goto(path);
+    await expect(page.getByRole("main")).toContainText("email/password");
+    await expect(page.getByRole("main")).toContainText("not configured yet");
+    await expect(page.getByRole("main")).not.toContainText(
+      "Email/password sign-in and password reset are not implemented",
+    );
+    await expect(page.getByRole("main")).not.toContainText("supports Google sign-in. Email");
+  }
 });

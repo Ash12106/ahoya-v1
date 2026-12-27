@@ -18,6 +18,7 @@ from app.auth.security import (
     encrypt_date_of_birth,
     encrypt_profile_contact,
 )
+from app.timestamps import iso_utc
 
 logger = logging.getLogger("ahoya.profiles")
 router = APIRouter(prefix="/v1/profiles/me", tags=["profiles"])
@@ -53,6 +54,7 @@ class ProfileUpdate(BaseModel):
 
     username: str = Field(min_length=3, max_length=24, pattern=r"^[a-z0-9_]+$")
     display_name: str = Field(min_length=1, max_length=80)
+    bio: str = Field(default="", max_length=280)
     date_of_birth: date | None = None
     date_of_birth_source: str | None = Field(default=None, pattern=r"^self_declared$")
     cover_alt_text: str = Field(default="", max_length=250)
@@ -85,10 +87,13 @@ class ProfileUpdate(BaseModel):
             raise ValueError("Date of birth must use YYYY-MM-DD")
         return value
 
-    @field_validator("display_name", "cover_alt_text")
+    @field_validator("display_name", "cover_alt_text", "bio")
     @classmethod
     def reject_control_characters(cls, value: str) -> str:
-        if any(unicodedata.category(character) in {"Cc", "Cs"} for character in value):
+        if any(
+            unicodedata.category(character) in {"Cc", "Cs"} and character not in "\n\t"
+            for character in value
+        ):
             raise ValueError("Profile text contains unsupported characters")
         # Public fields get the same contact-detail filter as posts.
         if not content_filter_allows(value):
@@ -229,13 +234,14 @@ async def get_profile(
         "profile": {
             "username": profile.get("username"),
             "display_name": profile.get("display_name"),
+            "bio": profile.get("bio") or "",
             "date_of_birth": dob.isoformat() if dob is not None else None,
             "cover_alt_text": profile.get("cover_alt_text", ""),
             "avatar_media_present": isinstance(profile.get("avatar_media"), dict),
             "cover_media_present": isinstance(profile.get("cover_media"), dict),
             "contact_email": contact_email,
             "phone_number": phone_number,
-            "updated_at": updated_at.isoformat() if isinstance(updated_at, datetime) else None,
+            "updated_at": iso_utc(updated_at),
         },
         "contact_email_changes_remaining": contact_email_changes_remaining(
             profile.get("contact_email_change_history")
@@ -463,6 +469,7 @@ async def update_profile(
                 "username": payload.username,
                 "username_change_history": recent_username_changes,
                 "display_name": payload.display_name,
+                "bio": payload.bio,
                 "cover_alt_text": payload.cover_alt_text,
                 "user_id": user.user_id,
                 "contact_email_change_history": contact_email_history,
@@ -551,11 +558,12 @@ async def update_profile(
         "profile": {
             "username": payload.username,
             "display_name": payload.display_name,
+            "bio": payload.bio,
             "cover_alt_text": payload.cover_alt_text,
             "date_of_birth": stored_dob.isoformat() if stored_dob is not None else None,
             "contact_email": stored_contact_email,
             "phone_number": stored_phone_number,
-            "updated_at": now.isoformat(),
+            "updated_at": iso_utc(now),
         },
         "contact_email_changes_remaining": contact_email_changes_remaining(
             contact_email_history, now
@@ -583,6 +591,7 @@ async def get_public_profile(
         projection={
             "username": 1,
             "display_name": 1,
+            "bio": 1,
             "cover_alt_text": 1,
             "avatar_media": 1,
             "cover_media": 1,
@@ -591,15 +600,15 @@ async def get_public_profile(
     )
     if profile is None:
         raise HTTPException(status_code=404, detail="profile_not_found")
-    created_at = profile.get("created_at")
     response.headers["Cache-Control"] = "private, no-store"
     return {
         "profile": {
             "username": profile.get("username"),
             "display_name": profile.get("display_name"),
+            "bio": profile.get("bio") or "",
             "cover_alt_text": profile.get("cover_alt_text", ""),
             "avatar_media_present": isinstance(profile.get("avatar_media"), dict),
             "cover_media_present": isinstance(profile.get("cover_media"), dict),
-            "member_since": created_at.isoformat() if isinstance(created_at, datetime) else None,
+            "member_since": iso_utc(profile.get("created_at")),
         }
     }

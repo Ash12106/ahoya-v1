@@ -5,6 +5,7 @@ import { PasswordAuthForm } from "@/components/password-auth-form";
 
 const allowedCallbacks = new Set([
   "/feed",
+  "/onboarding",
   "/groups",
   "/messages",
   "/profile",
@@ -13,10 +14,12 @@ const allowedCallbacks = new Set([
 ]);
 
 function safeCallbackUrl(value: string | string[] | undefined): string {
-  if (typeof value !== "string") return "/profile";
+  // Onboarding sends finished profiles straight to the feed, so it is the
+  // safe default for both new and returning members.
+  if (typeof value !== "string") return "/onboarding";
   if (allowedCallbacks.has(value)) return value;
   if (/^\/u\/[a-z0-9_]{3,24}$/.test(value)) return value;
-  return "/profile";
+  return "/onboarding";
 }
 
 export default async function Page({

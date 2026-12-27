@@ -15,8 +15,8 @@ Ahoya is operated by Aesthetica. Further company, registered-address, privacy-co
 
 The planned account and social features may process:
 
-- Account details needed to create and secure an account. The current alpha uses Google sign-in and stores application session records and security events. Email/password sign-in and password reset are not implemented. Contact email and phone number are optional private profile fields and are not used to sign in or recover an account.
-- Profile information the user chooses to provide, such as username, display name, profile media, and private contact fields.
+- Account details needed to create and secure an account. The current alpha supports email/password accounts and, only when it is configured for the deployment, Google sign-in. It stores application session records and security events, plus a hashed password for email/password accounts. Email verification and password-reset mail are not configured yet, so no verification or reset email is sent and a forgotten password cannot currently be recovered by email. Contact email and phone number are optional private profile fields and are not used to sign in or recover an account.
+- Profile information the user chooses to provide, such as username, display name, bio, profile media, and private contact fields.
 - For ID-assisted age screening, the user selects a JPEG, PNG, or WebP image and English OCR runs in the browser using assets served by Ahoya. The parser may suggest a labeled name and a date of birth; it does not extract an address, contact detail, document number, or full OCR text for saving.
 - Posts, group activity, reports, and guardian settings that users choose to use.
 - Essential cookies and technical data needed for sign-in, session security, abuse prevention, and service operation.
@@ -25,7 +25,7 @@ Only data necessary for a feature should be collected. The final field list and 
 
 ## 3. Purposes
 
-Ahoya currently processes information to create and secure Google sign-in accounts, provide profile settings, store optional private contact fields, perform on-device ID-assisted age screening and prefill, prevent abuse, and provide the current account export and sign-out functions. Guardian approval, email verification, email/password sign-in, password reset, and guardian or security email delivery are not implemented in this alpha. Information must not be repurposed for advertising or unrelated profiling without a separate, clear basis and notice.
+Ahoya currently processes information to create and secure email/password accounts (and Google sign-in accounts where Google sign-in is configured), provide profile settings, store optional private contact fields, perform on-device ID-assisted age screening and prefill, prevent abuse, and provide the current account export and sign-out functions. Guardian approval, email verification mail, password-reset mail, and guardian or security email delivery are not configured in this alpha. Information must not be repurposed for advertising or unrelated profiling without a separate, clear basis and notice.
 
 ## 4. ID-assisted age screening and OCR provider
 
@@ -43,7 +43,7 @@ The future direction requested for an approved user under 16 is: no direct messa
 
 ## 6. Sharing and service providers
 
-Ahoya may share limited information with providers that operate Google authentication, MongoDB hosting, Cloudflare R2 media storage, and security infrastructure. The current OCR path is local in the browser. The final notice must name the actual provider legal entities, processing locations, purposes, and retention terms. No provider may be described as having a particular retention or training practice without verified contractual or official documentation.
+Ahoya may share limited information with providers that operate authentication (Google authentication only where Google sign-in is configured), MongoDB hosting, Cloudflare R2 media storage, and security infrastructure. The current OCR path is local in the browser. The final notice must name the actual provider legal entities, processing locations, purposes, and retention terms. No provider may be described as having a particular retention or training practice without verified contractual or official documentation.
 
 Ahoya may disclose information when legally required or necessary to address a credible safety or security emergency, subject to applicable law. It does not plan to sell personal data.
 

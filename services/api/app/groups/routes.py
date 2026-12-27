@@ -14,6 +14,7 @@ from app.access import content_filter_allows, require_profile
 from app.auth.dependencies import AuthenticatedUser, require_user
 from app.posts.routes import PostCreate, public_post
 from app.rate_limit import enforce_shared_rate_limit
+from app.timestamps import iso_utc
 
 logger = logging.getLogger("ahoya.groups")
 router = APIRouter(prefix="/v1/groups", tags=["groups"])
@@ -49,7 +50,6 @@ def _members(document: dict[str, Any]) -> list[str]:
 
 def _public_group(document: dict[str, Any], user_id: str) -> dict[str, Any]:
     members = _members(document)
-    created_at = document.get("created_at")
     return {
         "id": document.get("_id"),
         "name": document.get("name"),
@@ -57,7 +57,7 @@ def _public_group(document: dict[str, Any], user_id: str) -> dict[str, Any]:
         "member_count": len(members),
         "is_member": user_id in members,
         "is_owner": document.get("owner_user_id") == user_id,
-        "created_at": created_at.isoformat() if isinstance(created_at, datetime) else None,
+        "created_at": iso_utc(document.get("created_at")),
     }
 
 

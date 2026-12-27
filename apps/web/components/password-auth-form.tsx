@@ -16,7 +16,7 @@ const copy: Record<Mode, { title: string; submit: string }> = {
 export function PasswordAuthForm({
   mode,
   googleConfigured,
-  callbackUrl = "/profile",
+  callbackUrl = "/onboarding",
 }: {
   mode: Mode;
   googleConfigured: boolean;
@@ -94,7 +94,7 @@ export function PasswordAuthForm({
         );
         return;
       }
-      router.push(mode === "signup" ? "/profile" : callbackUrl);
+      router.push(mode === "signup" ? "/onboarding" : callbackUrl);
       router.refresh();
     } catch {
       setError(
@@ -184,7 +184,7 @@ export function PasswordAuthForm({
       {googleConfigured && mode !== "forgot" ? (
         <button
           className="mt-4 w-full rounded-full border border-line-cool-strong px-6 py-3 text-sm font-semibold transition hover:border-brand hover:text-brand"
-          onClick={() => signIn("google", { redirectTo: mode === "signup" ? "/profile" : callbackUrl })}
+          onClick={() => signIn("google", { redirectTo: mode === "signup" ? "/onboarding" : callbackUrl })}
           type="button"
         >
           Continue with Google

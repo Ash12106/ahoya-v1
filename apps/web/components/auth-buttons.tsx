@@ -24,7 +24,7 @@ export function AuthButtons({ configured, signedIn = false }: AuthButtonsProps) 
     <button
       className="rounded-full bg-brand px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-disabled"
       disabled={!configured}
-      onClick={() => signIn("google", { redirectTo: "/profile" })}
+      onClick={() => signIn("google", { redirectTo: "/onboarding" })}
       type="button"
     >
       Continue with Google

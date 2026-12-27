@@ -4,7 +4,7 @@ This file records what the current branch implements and which account flows are
 
 ## Implemented in the alpha branch
 
-- Google sign-in with MongoDB-backed application sessions.
+- Email/password sign-up and sign-in with MongoDB-backed application sessions, auto sign-in after sign-up into onboarding, and Google sign-in only when it is configured for the deployment.
 - A private profile form backed by the live API, including a unique username, display name, optional contact email and phone, private profile media, and account export.
 - Separate, versioned consent receipts for the alpha Terms draft, Privacy draft, and ID-assisted age-screening notice.
 - English OCR using self-hosted Tesseract.js worker, core, and language assets in the browser. The image is not posted to the Ahoya API or FreeAI. The current parser only suggests a labeled name and DOB. Users review the suggestion; DOB is encrypted and locked after its first successful save.
@@ -13,7 +13,7 @@ This file records what the current branch implements and which account flows are
 
 ## Not implemented
 
-- Email/password sign-up, email verification, or password reset. Current sign-in remains Google-only.
+- Email verification mail and password-reset mail. No mail sender is configured, so a forgotten password cannot currently be recovered by email.
 - Guardian email, guardian verification/approval, guardian controls, guardian-approved posts/groups, or restricted under-16 access. Do not describe the alpha as supporting these flows.
 - Email delivery through Cloudflare Email Service. No email sender is configured in the application. Cloudflare's free Email Service plan only sends to already verified destinations in the same Cloudflare account; arbitrary user and guardian recipients need an eligible sending setup.
 - OCR correction/appeal support after DOB is saved. A user should check OCR output before saving; the UI does not let the user manually change the extracted DOB.

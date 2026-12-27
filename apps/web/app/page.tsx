@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import { auth, isSignInConfigured } from "@/auth";
+import { AppNav } from "@/components/app-nav";
 import { AuthButtons } from "@/components/auth-buttons";
 
 export default async function HomePage() {
@@ -11,25 +12,23 @@ export default async function HomePage() {
 
   return (
     <main className="flex min-h-screen flex-col bg-surface text-ink">
-      <header className="flex h-20 items-center justify-between border-b border-line-cool px-6 sm:px-10">
-        <Link className="rounded-sm" href="/" aria-label="Ahoya home">
-          <Image
-            src="/ahoya-logo.png"
-            alt=""
-            width={254}
-            height={130}
-            priority
-            unoptimized
-            className="h-10 w-auto sm:h-12"
-          />
-        </Link>
-        {session ? (
-          <nav aria-label="Primary" className="flex items-center gap-5 text-sm font-medium text-muted-soft">
-            <Link className="hover:text-brand" href="/feed">Feed</Link>
-            <Link className="hover:text-brand" href="/profile">Your profile</Link>
-          </nav>
-        ) : null}
-      </header>
+      {session ? (
+        <AppNav />
+      ) : (
+        <header className="flex h-20 items-center justify-between border-b border-line-cool px-6 sm:px-10">
+          <Link className="rounded-sm" href="/" aria-label="Ahoya home">
+            <Image
+              src="/ahoya-logo.png"
+              alt=""
+              width={254}
+              height={130}
+              priority
+              unoptimized
+              className="h-10 w-auto sm:h-12"
+            />
+          </Link>
+        </header>
+      )}
 
       <section className="mx-auto flex w-full max-w-6xl flex-1 items-center px-6 py-16 sm:px-10 lg:py-24">
         <div className="grid w-full gap-14 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.6fr)] lg:items-end">
@@ -45,9 +44,9 @@ export default async function HomePage() {
               {session ? (
                 <Link
                   className="rounded-full bg-brand px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-hover"
-                  href="/profile"
+                  href="/onboarding"
                 >
-                  Open your profile
+                  Continue to Ahoya
                 </Link>
               ) : (
                 <>
@@ -68,7 +67,6 @@ export default async function HomePage() {
                   ) : null}
                 </>
               )}
-              {session ? <AuthButtons configured={isSignInConfigured} signedIn /> : null}
             </div>
           </div>
 
@@ -77,7 +75,7 @@ export default async function HomePage() {
             <p className="mt-2 text-lg font-medium">{session ? "Signed in" : isSignInConfigured ? "Email or Google sign-in" : "Email sign-in"}</p>
             {session ? (
               <p className="mt-2 text-sm leading-6 text-muted-soft">
-                Your application session is active. Continue to your private profile settings.
+                Your application session is active. Continue where you left off; finished profiles go straight to the feed.
               </p>
             ) : (
               <p className="mt-2 text-sm leading-6 text-muted-soft">

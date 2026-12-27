@@ -17,7 +17,7 @@ export function FeedClient() {
   const [notice, setNotice] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (preserveLocal = false) => {
     let response: Response;
     try {
       response = await fetch("/api/posts", { cache: "no-store" });
@@ -33,7 +33,15 @@ export function FeedClient() {
     }
     try {
       const data = (await response.json()) as { posts: Post[] };
-      setPosts(data.posts);
+      // A refresh right after posting can race replication/cache and miss
+      // the new post; keep locally confirmed posts the list has not caught
+      // up with yet instead of making the post vanish until reload.
+      setPosts((current) => {
+        if (!preserveLocal || !current) return data.posts;
+        const serverIds = new Set(data.posts.map((post) => post.id));
+        const localOnly = current.filter((post) => !serverIds.has(post.id));
+        return [...localOnly, ...data.posts];
+      });
     } catch {
       setError("Feed could not load. Try again.");
       setPosts([]);
@@ -84,11 +92,19 @@ export function FeedClient() {
     if (!body || posting) return;
     setPosting(true);
     setError(null);
-    const response = await fetch("/api/posts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body }),
-    });
+    setNotice(null);
+    let response: Response;
+    try {
+      response = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body }),
+      });
+    } catch {
+      setPosting(false);
+      setError("Post could not be published. Check your connection and try again.");
+      return;
+    }
     setPosting(false);
     if (!response.ok) {
       setError(
@@ -100,8 +116,17 @@ export function FeedClient() {
       );
       return;
     }
+    const data = (await response.json().catch(() => null)) as { post?: Post } | null;
+    if (data?.post) {
+      const created = data.post;
+      setPosts((current) => [
+        created,
+        ...(current ?? []).filter((post) => post.id !== created.id),
+      ]);
+    }
     setDraft("");
-    await load();
+    setNotice("Post published.");
+    await load(true);
   }
 
   return (
