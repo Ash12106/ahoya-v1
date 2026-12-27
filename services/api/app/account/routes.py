@@ -125,7 +125,6 @@ async def export_account_data(
                 {"user_id": user.user_id},
                 projection={
                     "_id": 0,
-                    "user_id": 0,
                     "purpose": 1,
                     "scope": 1,
                     "notice_version": 1,

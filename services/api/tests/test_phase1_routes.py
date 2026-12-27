@@ -111,7 +111,15 @@ class FakeCollection:
         query: dict[str, Any],
         projection: dict[str, int] | None = None,
     ) -> FakeCursor:
-        del projection
+        if projection is not None:
+            included = {
+                field for field, enabled in projection.items() if enabled and field != "_id"
+            }
+            excluded = {
+                field for field, enabled in projection.items() if not enabled and field != "_id"
+            }
+            if included and excluded:
+                raise AssertionError("MongoDB projections cannot mix inclusion and exclusion")
         return FakeCursor(
             [
                 dict(document)
