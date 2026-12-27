@@ -26,6 +26,10 @@ async def liveness(request: Request) -> dict[str, object]:
         "last_store_error_type": getattr(request.app.state, "last_store_error_type", None),
         "last_register_stage": getattr(request.app.state, "last_register_stage", None),
         "rate_limit_error": dict(last_store_error),
+        "pii_active_key_id_set": bool(
+            getattr(request.app.state.settings, "pii_encryption_active_key_id", "")
+        ),
+        "pii_keys_set": bool(request.app.state.settings.pii_encryption_keys.get_secret_value()),
     }
 
 
