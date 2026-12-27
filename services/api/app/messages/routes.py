@@ -97,6 +97,10 @@ async def create_conversation(
         raise HTTPException(status_code=404, detail="profile_not_found")
     if other["user_id"] == user.user_id:
         raise HTTPException(status_code=422, detail="cannot_message_self")
+    from app.moderation.routes import is_blocked_between
+
+    if await is_blocked_between(database, user.user_id, other["user_id"]):
+        raise HTTPException(status_code=403, detail="blocked")
     conversation_id = _conversation_id(user.user_id, other["user_id"])
     existing = await database["conversations"].find_one({"_id": conversation_id})
     if existing is None:
@@ -202,7 +206,12 @@ async def create_message(
 ) -> dict[str, Any]:
     database = request.app.state.database
     await require_profile(database, user.user_id)
-    await _require_participant(database, conversation_id, user.user_id)
+    conversation = await _require_participant(database, conversation_id, user.user_id)
+    from app.moderation.routes import is_blocked_between
+
+    others = [item for item in _participants(conversation) if item != user.user_id]
+    if others and await is_blocked_between(database, user.user_id, others[0]):
+        raise HTTPException(status_code=403, detail="blocked")
     if not content_filter_allows(payload.body):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")
     await enforce_shared_rate_limit(

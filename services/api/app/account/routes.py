@@ -340,6 +340,9 @@ async def delete_account(
         result = await database["conversations"].delete_many({"participant_user_ids": user.user_id})
         deleted["conversations"] = result.deleted_count
         for collection, query in (
+            ("blocks", {"blocker_user_id": user.user_id}),
+            ("blocks", {"blocked_user_id": user.user_id}),
+            ("reports", {"reporter_user_id": user.user_id}),
             ("posts", {"author_user_id": user.user_id}),
             ("consent_events", {"user_id": user.user_id}),
             ("dob_correction_requests", {"user_id": user.user_id}),

@@ -214,6 +214,9 @@ async def list_group_posts(
 ) -> dict[str, Any]:
     database = request.app.state.database
     await _require_member(database, group_id, user.user_id)
+    from app.moderation.routes import blocked_user_ids
+
+    hidden = await blocked_user_ids(database, user.user_id)
     try:
         cursor = database["posts"].find(
             {"group_id": group_id},
@@ -222,6 +225,8 @@ async def list_group_posts(
         documents: list[dict[str, Any]] = []
         skipped = 0
         async for document in cursor.sort("created_at", -1):
+            if document.get("author_user_id") in hidden:
+                continue
             if skipped < offset:
                 skipped += 1
                 continue

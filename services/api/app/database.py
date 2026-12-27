@@ -187,3 +187,34 @@ async def ensure_message_indexes(database: AsyncDatabase[dict[str, object]]) -> 
             )
         ]
     )
+
+
+async def ensure_moderation_indexes(database: AsyncDatabase[dict[str, object]]) -> None:
+    """Create block/report indexes: unique pair, queue order, dedupe lookup."""
+    await database["blocks"].create_indexes(
+        [
+            IndexModel(
+                [("blocker_user_id", ASCENDING), ("blocked_user_id", ASCENDING)],
+                unique=True,
+                name="blocks_pair_unique",
+            ),
+            IndexModel([("blocked_user_id", ASCENDING)], name="blocks_blocked"),
+        ]
+    )
+    await database["reports"].create_indexes(
+        [
+            IndexModel(
+                [("status", ASCENDING), ("created_at", DESCENDING)],
+                name="reports_status_created",
+            ),
+            IndexModel(
+                [
+                    ("reporter_user_id", ASCENDING),
+                    ("target_type", ASCENDING),
+                    ("target_id", ASCENDING),
+                    ("status", ASCENDING),
+                ],
+                name="reports_dedupe",
+            ),
+        ]
+    )
