@@ -2,6 +2,8 @@ import { Buffer } from "node:buffer";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
+import { originCheckDisabled } from "./lib/origin-check.mjs";
+
 function contentSecurityPolicy(nonce: string): string {
   const development = process.env.NODE_ENV === "development";
   const directives = [
@@ -42,6 +44,7 @@ export function proxy(request: NextRequest): NextResponse {
 
   if (
     process.env.NODE_ENV === "production" &&
+    !originCheckDisabled() &&
     request.nextUrl.pathname !== "/health" &&
     !originTokenIsValid(request)
   ) {
