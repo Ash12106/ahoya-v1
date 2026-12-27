@@ -1,7 +1,6 @@
 """Feed posts: authenticated create/list with a content-filter hook."""
 
 import logging
-import re
 import unicodedata
 from datetime import UTC, datetime
 from typing import Annotated, Any
@@ -11,25 +10,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pymongo.errors import PyMongoError
 
+from app.access import content_filter_allows, require_profile
 from app.auth.dependencies import AuthenticatedUser, require_user
 from app.rate_limit import enforce_shared_rate_limit
 
 logger = logging.getLogger("ahoya.posts")
 router = APIRouter(prefix="/v1/posts", tags=["posts"])
-
-_CONTACT_PATTERNS = (
-    re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
-    re.compile(r"(?:\+?\d[\s()-]*){10,}"),
-)
-
-
-def content_filter_allows(body: str) -> bool:
-    """Under-16 safety hook: block posts sharing direct contact details.
-
-    Accounts are 16+ today, but the filter stays as the single place
-    age-based content rules plug in when younger accounts are scoped.
-    """
-    return not any(pattern.search(body) for pattern in _CONTACT_PATTERNS)
 
 
 class PostCreate(BaseModel):
@@ -69,12 +55,7 @@ async def create_post(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    profile = await database["profiles"].find_one(
-        {"user_id": user.user_id},
-        projection={"username": 1, "display_name": 1},
-    )
-    if profile is None or not profile.get("username"):
-        raise HTTPException(status_code=403, detail="profile_required")
+    profile = await require_profile(database, user.user_id, request.app.state.settings)
     if not content_filter_allows(payload.body):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")
     await enforce_shared_rate_limit(
@@ -109,6 +90,8 @@ async def list_posts(
 ) -> dict[str, Any]:
     database = request.app.state.database
     from app.moderation.routes import blocked_user_ids
+
+    await require_profile(database, user.user_id, request.app.state.settings)
 
     hidden = await blocked_user_ids(database, user.user_id)
     try:

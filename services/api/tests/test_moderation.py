@@ -258,3 +258,73 @@ def test_moderation_authz_edges() -> None:
         )
     finally:
         web.__exit__(None, None, None)
+
+
+def test_consent_withdrawal_restricts_social_routes() -> None:
+    web, _mongo, alice, bob = _setup()
+    try:
+        group = web.post("/v1/groups", headers=alice, json={"name": "Consent Group"}).json()[
+            "group"
+        ]
+        web.post(f"/v1/groups/{group['id']}/join", headers=bob)
+        bob_post = web.post("/v1/posts", headers=bob, json={"body": "hello"}).json()["post"]
+        conversation = web.post(
+            "/v1/conversations", headers=alice, json={"username": "bob_mod"}
+        ).json()["conversation"]
+        assert web.get("/v1/posts", headers=alice).status_code == 200
+        withdrawn = web.post(
+            "/v1/consents/withdraw", headers=alice, json={"purpose": "terms_of_service"}
+        )
+        assert withdrawn.status_code == 200, withdrawn.text
+        # Social reads and writes close until re-consent.
+        for response in (
+            web.get("/v1/posts", headers=alice),
+            web.post("/v1/posts", headers=alice, json={"body": "hi"}),
+            web.get("/v1/groups", headers=alice),
+            web.get(f"/v1/groups/{group['id']}/posts", headers=alice),
+            web.patch(f"/v1/groups/{group['id']}", headers=alice, json={"name": "Renamed"}),
+            web.post(
+                f"/v1/groups/{group['id']}/transfer",
+                headers=alice,
+                json={"username": "bob_mod"},
+            ),
+            web.get("/v1/conversations", headers=alice),
+            web.get(f"/v1/conversations/{conversation['id']}/messages", headers=alice),
+            web.get("/v1/profiles/bob_mod", headers=alice),
+            web.put(
+                "/v1/profiles/me/media/avatar",
+                headers={**alice, "Content-Type": "image/png"},
+                content=b"not-an-image",
+            ),
+            web.get("/v1/stories", headers=alice),
+        ):
+            assert response.status_code == 403, response.text
+        assert web.get("/v1/posts", headers=bob).status_code == 200
+        # Safety and rights exits stay open after withdrawal.
+        assert (
+            web.post("/v1/blocks", headers=alice, json={"username": "bob_mod"}).status_code == 201
+        )
+        assert (
+            web.post(
+                "/v1/reports",
+                headers=alice,
+                json={"target_type": "post", "target_id": bob_post["id"], "reason": "spam"},
+            ).status_code
+            == 201
+        )
+        assert web.get("/v1/account/export", headers=alice).status_code == 200
+        # Re-consent restores access.
+        reconsent = web.post(
+            "/v1/consents",
+            headers=alice,
+            json={
+                "purpose": "terms_of_service",
+                "notice_version": "terms-alpha-v1",
+                "consented": True,
+            },
+        )
+        assert reconsent.status_code == 201, reconsent.text
+        assert web.get("/v1/posts", headers=alice).status_code == 200
+        assert web.get("/v1/groups", headers=alice).status_code == 200
+    finally:
+        web.__exit__(None, None, None)

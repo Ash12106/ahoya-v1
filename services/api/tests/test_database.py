@@ -10,9 +10,13 @@ from app.database import (
 class IndexCollection:
     def __init__(self) -> None:
         self.indexes: list[object] = []
+        self.updates: list[tuple[object, object]] = []
 
     async def create_indexes(self, indexes: list[object]) -> None:
         self.indexes = indexes
+
+    async def update_many(self, query: object, update: object) -> None:
+        self.updates.append((query, update))
 
 
 class IndexDatabase:
@@ -53,6 +57,12 @@ async def test_phase1_indexes_cover_unique_accounts_profiles_and_expiry() -> Non
     assert len(database["auth_sessions"].indexes) == 3
     assert len(database["auth_assertion_replays"].indexes) == 1
     assert len(database["profiles"].indexes) == 2
+    assert database["profiles"].updates == [
+        (
+            {"date_of_birth_source": "on_device_ocr"},
+            {"$set": {"date_of_birth_source": "self_declared"}},
+        )
+    ]
     assert len(database["consent_events"].indexes) == 1
 
 

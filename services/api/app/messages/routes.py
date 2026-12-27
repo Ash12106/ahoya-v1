@@ -10,9 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
+from app.access import content_filter_allows, require_profile
 from app.auth.dependencies import AuthenticatedUser, require_user
-from app.groups.routes import require_profile
-from app.posts.routes import PostCreate, content_filter_allows
+from app.posts.routes import PostCreate
 from app.rate_limit import enforce_shared_rate_limit
 
 logger = logging.getLogger("ahoya.messages")
@@ -88,7 +88,7 @@ async def create_conversation(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    await require_profile(database, user.user_id)
+    await require_profile(database, user.user_id, request.app.state.settings)
     other = await database["profiles"].find_one(
         {"username": payload.username},
         projection={"user_id": 1, "username": 1, "display_name": 1},
@@ -142,6 +142,7 @@ async def list_conversations(
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     try:
         cursor = database["conversations"].find({"participant_user_ids": user.user_id})
         documents: list[dict[str, Any]] = []
@@ -175,6 +176,7 @@ async def list_messages(
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     await _require_participant(database, conversation_id, user.user_id)
     try:
         cursor = database["messages"].find({"conversation_id": conversation_id})
@@ -205,7 +207,7 @@ async def create_message(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    await require_profile(database, user.user_id)
+    await require_profile(database, user.user_id, request.app.state.settings)
     conversation = await _require_participant(database, conversation_id, user.user_id)
     from app.moderation.routes import is_blocked_between
 

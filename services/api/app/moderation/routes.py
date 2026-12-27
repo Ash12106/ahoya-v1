@@ -18,9 +18,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
+from app.access import content_filter_allows, require_profile
 from app.auth.dependencies import AuthenticatedUser, require_user
-from app.groups.routes import require_profile
-from app.posts.routes import content_filter_allows
 from app.rate_limit import enforce_shared_rate_limit
 
 logger = logging.getLogger("ahoya.moderation")
@@ -107,8 +106,8 @@ async def create_block(
     response: Response,
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
+    # Safety exit: blocking stays available after consent withdrawal.
     database = request.app.state.database
-    await require_profile(database, user.user_id)
     other = await _profile_by_username(database, payload.username)
     if other["user_id"] == user.user_id:
         raise HTTPException(status_code=422, detail="cannot_block_self")
@@ -249,8 +248,8 @@ async def create_report(
     response: Response,
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
+    # Safety exit: reporting stays available after consent withdrawal.
     database = request.app.state.database
-    await require_profile(database, user.user_id)
     if payload.note and not content_filter_allows(payload.note):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")
     reported_user_id = await _validate_report_target(
@@ -336,6 +335,7 @@ async def list_reports(
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     await _require_moderator(database, user.user_id)
     reports: list[dict[str, Any]] = []
     cursor = database["reports"].find({"status": status})
@@ -357,6 +357,7 @@ async def review_report(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     await _require_moderator(database, user.user_id)
     if payload.note and not content_filter_allows(payload.note):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")

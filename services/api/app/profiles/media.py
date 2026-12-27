@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from PIL import Image, UnidentifiedImageError
 from starlette.responses import StreamingResponse
 
+from app.access import require_profile
 from app.auth.dependencies import AuthenticatedUser, require_user
 from app.config import Settings
 
@@ -160,6 +161,7 @@ async def upload_profile_media(
 ) -> dict[str, object]:
     """Validate and store one private profile image for the signed-in owner."""
     settings = request.app.state.settings
+    await require_profile(request.app.state.database, user.user_id, settings)
     if not _configured(settings):
         raise HTTPException(status_code=503, detail="media_storage_unavailable")
     raw = await _read_limited(request, MAX_BYTES[kind])

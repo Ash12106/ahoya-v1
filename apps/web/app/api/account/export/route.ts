@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { apiOrigin, apiSessionToken } from "@/lib/bff";
+import { apiOrigin, apiSessionToken, originTokenHeaders } from "@/lib/bff";
 
 export const runtime = "nodejs";
 
@@ -23,7 +23,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   try {
     const upstream = await fetch(`${base}/v1/account/export`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, ...originTokenHeaders() },
+      signal: AbortSignal.timeout(30_000),
       cache: "no-store",
     });
     if (!upstream.ok) {

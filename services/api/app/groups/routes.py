@@ -10,8 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pymongo.errors import PyMongoError
 
+from app.access import content_filter_allows, require_profile
 from app.auth.dependencies import AuthenticatedUser, require_user
-from app.posts.routes import PostCreate, content_filter_allows, public_post
+from app.posts.routes import PostCreate, public_post
 from app.rate_limit import enforce_shared_rate_limit
 
 logger = logging.getLogger("ahoya.groups")
@@ -37,16 +38,6 @@ class GroupCreate(BaseModel):
     @classmethod
     def reject_control_characters(cls, value: str) -> str:
         return _clean_text(value)
-
-
-async def require_profile(database: Any, user_id: str) -> dict[str, Any]:
-    profile = await database["profiles"].find_one(
-        {"user_id": user_id},
-        projection={"username": 1, "display_name": 1},
-    )
-    if profile is None or not profile.get("username"):
-        raise HTTPException(status_code=403, detail="profile_required")
-    return dict(profile)
 
 
 def _members(document: dict[str, Any]) -> list[str]:
@@ -85,7 +76,7 @@ async def create_group(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    await require_profile(database, user.user_id)
+    await require_profile(database, user.user_id, request.app.state.settings)
     if not content_filter_allows(payload.name) or not content_filter_allows(payload.description):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")
     await enforce_shared_rate_limit(
@@ -122,6 +113,7 @@ async def list_groups(
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     try:
         cursor = database["groups"].find({})
         documents: list[dict[str, Any]] = []
@@ -149,7 +141,7 @@ async def join_group(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    await require_profile(database, user.user_id)
+    await require_profile(database, user.user_id, request.app.state.settings)
     group = await _get_group(database, group_id)
     if user.user_id not in _members(group):
         await enforce_shared_rate_limit(
@@ -213,6 +205,7 @@ async def list_group_posts(
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     await _require_member(database, group_id, user.user_id)
     from app.moderation.routes import blocked_user_ids
 
@@ -257,7 +250,7 @@ async def create_group_post(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    profile = await require_profile(database, user.user_id)
+    profile = await require_profile(database, user.user_id, request.app.state.settings)
     await _require_member(database, group_id, user.user_id)
     if not content_filter_allows(payload.body):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")
@@ -319,6 +312,7 @@ async def update_group(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     await _require_owner(database, group_id, user.user_id)
     changes = payload.model_dump(exclude_none=True)
     if not changes:
@@ -370,6 +364,7 @@ async def transfer_group(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     group = await _require_owner(database, group_id, user.user_id)
     profile = await database["profiles"].find_one(
         {"username": payload.username}, projection={"user_id": 1}

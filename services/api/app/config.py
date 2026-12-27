@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     database_name: str = "ahoya"
     krawl_hmac_secret: SecretStr
     web_assertion_public_keys: str = ""
-    pii_encryption_keys: str = ""
+    pii_encryption_keys: SecretStr = SecretStr("")
     pii_encryption_active_key_id: str = ""
     dob_collection_notice_version: str = ""
     dob_collection_notice_text: str = ""
@@ -133,13 +133,13 @@ class Settings(BaseSettings):
                 or not self.dob_collection_notice_text
                 or len(self.dob_collection_notice_text) > 10000
                 or not self.pii_encryption_active_key_id
-                or not self.pii_encryption_keys
+                or not self.pii_encryption_keys.get_secret_value()
             ):
                 raise ValueError(
                     "DOB collection requires a reviewed notice and configured encryption key"
                 )
             try:
-                keyring = json.loads(self.pii_encryption_keys)
+                keyring = json.loads(self.pii_encryption_keys.get_secret_value())
                 active_key = keyring.get(self.pii_encryption_active_key_id)
                 decoded_key = base64.b64decode(active_key, validate=True)
             except (AttributeError, json.JSONDecodeError, TypeError, ValueError) as exc:

@@ -161,7 +161,7 @@ export function ProfileForm() {
           contact_email: contactEmail.trim() || null,
           phone_number: phoneNumber.trim() || null,
           ...(collectionEnabled && dateOfBirth.length > 0 && !savedDateOfBirth
-            ? { date_of_birth: dateOfBirth, date_of_birth_source: "on_device_ocr" }
+            ? { date_of_birth: dateOfBirth, date_of_birth_source: "self_declared" }
             : {}),
           cover_alt_text: coverAltText,
         }),

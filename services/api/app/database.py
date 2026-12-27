@@ -129,6 +129,12 @@ async def ensure_phase1_indexes(database: AsyncDatabase[dict[str, object]]) -> N
             ),
         ]
     )
+    # Provenance correction: the server never verified client OCR, so
+    # stored dates of birth are self-declared. Idempotent backfill.
+    await database["profiles"].update_many(
+        {"date_of_birth_source": "on_device_ocr"},
+        {"$set": {"date_of_birth_source": "self_declared"}},
+    )
     await database["consent_events"].create_indexes(
         [
             IndexModel(

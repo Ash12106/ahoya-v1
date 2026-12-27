@@ -15,10 +15,10 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pymongo.errors import PyMongoError
 
+from app.access import content_filter_allows, require_profile
 from app.auth.dependencies import AuthenticatedUser, require_user
-from app.groups.routes import require_profile
 from app.moderation.routes import blocked_user_ids
-from app.posts.routes import PostCreate, content_filter_allows
+from app.posts.routes import PostCreate
 from app.rate_limit import enforce_shared_rate_limit
 
 logger = logging.getLogger("ahoya.stories")
@@ -59,7 +59,7 @@ async def create_story(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    profile = await require_profile(database, user.user_id)
+    profile = await require_profile(database, user.user_id, request.app.state.settings)
     if not content_filter_allows(payload.body):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")
     await enforce_shared_rate_limit(
@@ -95,6 +95,7 @@ async def list_stories(
     limit: Annotated[int, Query(ge=1, le=50)] = 30,
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     hidden = await blocked_user_ids(database, user.user_id)
     now = datetime.now(UTC)
     stories: list[dict[str, Any]] = []

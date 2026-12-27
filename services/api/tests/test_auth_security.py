@@ -6,6 +6,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from pydantic import SecretStr
 
 from app.auth.security import (
     ContactField,
@@ -140,7 +141,7 @@ def test_contact_details_are_encrypted_and_bound_to_owner_and_field(
 
 def test_contact_encryption_fails_closed_without_a_key() -> None:
     settings, _ = make_settings()
-    settings.pii_encryption_keys = ""
+    settings.pii_encryption_keys = SecretStr("")
     settings.pii_encryption_active_key_id = ""
 
     with pytest.raises(ValueError):
