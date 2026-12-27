@@ -14,6 +14,7 @@ from pymongo.errors import PyMongoError
 from app.config import Settings
 
 logger = logging.getLogger("ahoya.rate_limit")
+last_store_error: dict[str, object] = {"code": None, "type": None, "scope": None}
 
 
 async def enforce_shared_rate_limit(
@@ -49,6 +50,9 @@ async def enforce_shared_rate_limit(
             return_document=ReturnDocument.AFTER,
         )
     except PyMongoError as exc:
+        last_store_error.update(
+            {"code": getattr(exc, "code", None), "type": type(exc).__name__, "scope": scope}
+        )
         logger.warning(
             "api_rate_limit_store_failed",
             extra={"scope": scope, "error_type": type(exc).__name__},
@@ -57,6 +61,9 @@ async def enforce_shared_rate_limit(
 
     hit_count = counter.get("hit_count") if counter is not None else None
     if not isinstance(hit_count, int) or isinstance(hit_count, bool):
+        last_store_error.update(
+            {"code": "bad_hit_count", "type": type(hit_count).__name__, "scope": scope}
+        )
         raise HTTPException(status_code=503)
     if hit_count > limit:
         retry_after = max(1, math.ceil((bucket_end - current_time).total_seconds()))
