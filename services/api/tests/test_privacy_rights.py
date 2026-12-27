@@ -34,16 +34,24 @@ def test_consent_withdrawal_and_dob_correction() -> None:
         created = web.post(
             "/v1/account/dob-correction",
             headers=owner,
-            json={"requested_date_of_birth": "2004-05-01", "reason": "ID scan read the wrong year"},
+            json={"requested_date_of_birth": "2004-05-01"},
         )
         assert created.status_code == 201, created.text
         assert created.json()["request"]["status"] == "pending"
         listed = web.get("/v1/account/dob-correction", headers=owner)
         assert listed.json()["requests"][0]["requested_date_of_birth"] == "2004-05-01"
+        stored = list(mongo.database["dob_correction_requests"].documents.values())
+        assert stored and "2004-05-01" not in str(stored)
+        duplicate = web.post(
+            "/v1/account/dob-correction",
+            headers=owner,
+            json={"requested_date_of_birth": "2004-05-02"},
+        )
+        assert duplicate.status_code == 409
         future = web.post(
             "/v1/account/dob-correction",
             headers=owner,
-            json={"requested_date_of_birth": "2999-01-01", "reason": "wrong"},
+            json={"requested_date_of_birth": "2999-01-01"},
         )
         assert future.status_code == 422
     finally:
