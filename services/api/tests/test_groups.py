@@ -127,3 +127,57 @@ def test_group_create_validation() -> None:
         assert contact.status_code == 422
     finally:
         web.__exit__(None, None, None)
+
+
+def test_group_owner_rename_transfer_and_delete() -> None:
+    web, _mongo, owner, member = _setup()
+    try:
+        created = web.post(
+            "/v1/groups", headers=owner, json={"name": "Old Name", "description": "before"}
+        )
+        group_id = created.json()["group"]["id"]
+        # Non-owner cannot rename, transfer, or delete.
+        assert (
+            web.patch(f"/v1/groups/{group_id}", headers=member, json={"name": "Hijack"}).status_code
+            == 403
+        )
+        assert web.delete(f"/v1/groups/{group_id}", headers=member).status_code == 403
+        assert (
+            web.post(
+                f"/v1/groups/{group_id}/transfer",
+                headers=member,
+                json={"username": "group_member"},
+            ).status_code
+            == 403
+        )
+        renamed = web.patch(
+            f"/v1/groups/{group_id}",
+            headers=owner,
+            json={"name": "New Name", "description": "after"},
+        )
+        assert renamed.status_code == 200, renamed.text
+        assert renamed.json()["group"]["name"] == "New Name"
+        # Transfer requires the new owner to already be a member.
+        assert (
+            web.post(
+                f"/v1/groups/{group_id}/transfer",
+                headers=owner,
+                json={"username": "group_member"},
+            ).status_code
+            == 422
+        )
+        web.post(f"/v1/groups/{group_id}/join", headers=member)
+        transferred = web.post(
+            f"/v1/groups/{group_id}/transfer",
+            headers=owner,
+            json={"username": "group_member"},
+        )
+        assert transferred.status_code == 200, transferred.text
+        assert transferred.json()["group"]["is_owner"] is False
+        # Former owner can now leave; new owner deletes group and its posts.
+        web.post(f"/v1/groups/{group_id}/posts", headers=member, json={"body": "owner post"})
+        assert web.delete(f"/v1/groups/{group_id}", headers=member).status_code == 200
+        assert web.get("/v1/groups", headers=owner).json()["groups"] == []
+        assert _mongo["ahoya_test"]["posts"].documents == {}
+    finally:
+        web.__exit__(None, None, None)

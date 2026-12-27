@@ -1,6 +1,6 @@
 # Ahoya
 
-Ahoya is a community platform rebuilt from scratch on my own stack: Next.js, FastAPI and MongoDB, with Google login and Cloudflare R2. The build is complete and verified, with 174 tests passing. Deployment is in progress. It does not import the previous WordPress site.
+Ahoya is a community platform rebuilt from scratch on my own stack: Next.js, FastAPI and MongoDB, with Google login and Cloudflare R2. Feed, groups, direct messages, stories, blocking, reporting, and privacy rights are built and tested. Deployment is in progress. It does not import the previous WordPress site.
 
 ## Stack
 
@@ -44,6 +44,8 @@ The `.env.example` values are local-only placeholders. Replace them before shari
 For Phase 1 Google sign-in, API-session keys, DOB-consent gates, and the available account/profile endpoints, follow [Phase 1 local setup](docs/phase-1-setup.md). Real-person DOB collection is disabled until its notice and key configuration are approved.
 
 ## Verification
+
+Current proven counts: 72 API tests and 5 web unit tests passing locally, plus lint, typecheck, and production build. Counts change as features land; CI is the source of truth.
 
 API checks from `services/api`:
 

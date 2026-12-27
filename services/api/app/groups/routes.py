@@ -283,3 +283,113 @@ async def create_group_post(
         raise HTTPException(status_code=503) from exc
     response.headers["Cache-Control"] = "private, no-store"
     return {"post": public_post(document, profile)}
+
+
+class GroupUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str | None = Field(default=None, min_length=3, max_length=60)
+    description: str | None = Field(default=None, max_length=280)
+
+    @field_validator("name", "description")
+    @classmethod
+    def reject_control_characters(cls, value: str | None) -> str | None:
+        return _clean_text(value) if value is not None else None
+
+
+class GroupTransfer(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    username: str = Field(pattern=r"^[a-z0-9_]{3,24}$")
+
+
+async def _require_owner(database: Any, group_id: str, user_id: str) -> dict[str, Any]:
+    group = await _get_group(database, group_id)
+    if group.get("owner_user_id") != user_id:
+        raise HTTPException(status_code=403, detail="group_owner_required")
+    return group
+
+
+@router.patch("/{group_id}")
+async def update_group(
+    group_id: str,
+    payload: GroupUpdate,
+    request: Request,
+    response: Response,
+    user: Annotated[AuthenticatedUser, Depends(require_user)],
+) -> dict[str, Any]:
+    database = request.app.state.database
+    await _require_owner(database, group_id, user.user_id)
+    changes = payload.model_dump(exclude_none=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="nothing_to_update")
+    for value in changes.values():
+        if not content_filter_allows(str(value)):
+            raise HTTPException(status_code=422, detail="contact_details_not_allowed")
+    try:
+        await database["groups"].update_one(
+            {"_id": group_id, "owner_user_id": user.user_id}, {"$set": changes}
+        )
+    except PyMongoError as exc:
+        raise HTTPException(status_code=503) from exc
+    group = await _get_group(database, group_id)
+    if group.get("owner_user_id") != user.user_id:
+        raise HTTPException(status_code=403, detail="group_owner_required")
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"group": _public_group(group, user.user_id)}
+
+
+@router.delete("/{group_id}")
+async def delete_group(
+    group_id: str,
+    request: Request,
+    response: Response,
+    user: Annotated[AuthenticatedUser, Depends(require_user)],
+) -> dict[str, Any]:
+    database = request.app.state.database
+    await _require_owner(database, group_id, user.user_id)
+    try:
+        result = await database["groups"].delete_many(
+            {"_id": group_id, "owner_user_id": user.user_id}
+        )
+        if result.deleted_count == 0:
+            raise HTTPException(status_code=403, detail="group_owner_required")
+        await database["posts"].delete_many({"group_id": group_id})
+    except PyMongoError as exc:
+        raise HTTPException(status_code=503) from exc
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"deleted": True}
+
+
+@router.post("/{group_id}/transfer")
+async def transfer_group(
+    group_id: str,
+    payload: GroupTransfer,
+    request: Request,
+    response: Response,
+    user: Annotated[AuthenticatedUser, Depends(require_user)],
+) -> dict[str, Any]:
+    database = request.app.state.database
+    group = await _require_owner(database, group_id, user.user_id)
+    profile = await database["profiles"].find_one(
+        {"username": payload.username}, projection={"user_id": 1}
+    )
+    if profile is None or not isinstance(profile.get("user_id"), str):
+        raise HTTPException(status_code=404, detail="profile_not_found")
+    new_owner = profile["user_id"]
+    if new_owner == user.user_id:
+        raise HTTPException(status_code=422, detail="already_owner")
+    if new_owner not in _members(group):
+        raise HTTPException(status_code=422, detail="new_owner_must_be_member")
+    try:
+        await database["groups"].update_one(
+            {"_id": group_id, "owner_user_id": user.user_id, "member_user_ids": new_owner},
+            {"$set": {"owner_user_id": new_owner}},
+        )
+    except PyMongoError as exc:
+        raise HTTPException(status_code=503) from exc
+    updated = await _get_group(database, group_id)
+    if updated.get("owner_user_id") != new_owner:
+        raise HTTPException(status_code=409, detail="transfer_conflict")
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"group": _public_group(updated, user.user_id)}

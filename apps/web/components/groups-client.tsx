@@ -32,6 +32,8 @@ export function GroupsClient() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [draft, setDraft] = useState("");
+  const [rename, setRename] = useState<Record<string, string>>({});
+  const [transfer, setTransfer] = useState<Record<string, string>>({});
   const openRequest = useRef(0);
 
   const load = useCallback(async (offset = 0) => {
@@ -95,6 +97,40 @@ export function GroupsClient() {
       return;
     }
     if (action === "leave" && openId === group.id) setOpenId(null);
+    await load();
+  }
+
+  async function ownerAction(group: Group, action: "rename" | "transfer" | "delete") {
+    if (action === "delete" && !window.confirm(`Delete ${group.name} and all its posts?`)) return;
+    if (
+      action === "transfer" &&
+      !window.confirm(`Transfer ${group.name} to @${(transfer[group.id] ?? "").trim()}?`)
+    )
+      return;
+    setError(null);
+    const init: RequestInit =
+      action === "delete"
+        ? { method: "DELETE" }
+        : {
+            method: action === "rename" ? "PATCH" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(
+              action === "rename"
+                ? { name: (rename[group.id] ?? "").trim() }
+                : { username: (transfer[group.id] ?? "").trim() },
+            ),
+          };
+    const path =
+      action === "transfer" ? `/api/groups/${group.id}/transfer` : `/api/groups/${group.id}`;
+    const response = await fetch(path, init);
+    if (!response.ok) {
+      setError(
+        action === "transfer"
+          ? "Transfer failed. The new owner must already be a member."
+          : "Group update failed. Try again.",
+      );
+      return;
+    }
     await load();
   }
 
@@ -214,6 +250,54 @@ export function GroupsClient() {
                 </button>
                 )}
               </div>
+              {group.is_owner ? (
+                <div className="mt-4 space-y-2 border-t border-line-cool pt-4">
+                  <div className="flex gap-2">
+                    <input
+                      aria-label={`Rename ${group.name}`}
+                      className="w-full rounded-xl border border-line-cool p-2 text-sm text-ink"
+                      maxLength={60}
+                      placeholder="New group name"
+                      value={rename[group.id] ?? ""}
+                      onChange={(event) =>
+                        setRename((current) => ({ ...current, [group.id]: event.target.value }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void ownerAction(group, "rename")}
+                      className="shrink-0 rounded-full border border-line-cool px-4 py-2 text-sm font-semibold text-ink hover:text-brand"
+                    >
+                      Rename
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      aria-label={`Transfer ${group.name} to member username`}
+                      className="w-full rounded-xl border border-line-cool p-2 text-sm text-ink"
+                      placeholder="Member username for ownership"
+                      value={transfer[group.id] ?? ""}
+                      onChange={(event) =>
+                        setTransfer((current) => ({ ...current, [group.id]: event.target.value }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void ownerAction(group, "transfer")}
+                      className="shrink-0 rounded-full border border-line-cool px-4 py-2 text-sm font-semibold text-ink hover:text-brand"
+                    >
+                      Transfer
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void ownerAction(group, "delete")}
+                    className="text-sm font-semibold text-danger hover:underline"
+                  >
+                    Delete group
+                  </button>
+                </div>
+              ) : null}
               {group.is_member ? (
                 <div className="mt-4 border-t border-line-cool pt-4">
                   {openId !== group.id ? (
