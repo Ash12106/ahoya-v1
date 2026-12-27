@@ -1,6 +1,6 @@
 from ipaddress import ip_address
 
-from app.krawl.client_identity import hash_client_ip, resolve_client_ip
+from app.client_identity import hash_client_ip, resolve_client_ip
 
 
 def test_direct_peer_is_used_in_development() -> None:
