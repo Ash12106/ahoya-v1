@@ -9,7 +9,8 @@ test("home page exposes account setup and a strict CSP", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Your place starts with a profile." })).toBeVisible();
   await expect(page.getByRole("link", { name: "Create account" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-  await expect(page.getByLabel("Account setup status")).toContainText("Email or Google sign-in");
+  await expect(page.getByLabel("Account setup status")).toContainText("Email sign-in");
+  await expect(page.getByLabel("Account setup status")).not.toContainText("Google");
   const logo = page.locator('img[src="/ahoya-logo.png"]');
   await expect(logo).toBeVisible();
   await expect
@@ -121,4 +122,27 @@ test("sign-in callback cannot leave the site and forms never submit by GET", asy
   await expect(page.locator("form")).toHaveAttribute("method", "post");
   await page.goto("/signin");
   await expect(page.locator("form")).toHaveAttribute("method", "post");
+});
+
+test("legal pages hydrate under the CSP nonce and metadata routes respond", async ({ page, request }) => {
+  for (const path of ["/privacy", "/terms", "/cookies", "/id-processing"]) {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole("main")).toBeVisible();
+  }
+  // The cookie notice is client-rendered; dismissing it proves hydration ran.
+  await page.goto("/privacy");
+  const notice = page.getByRole("button", { name: "Got it" });
+  await expect(notice).toBeVisible();
+  await notice.click();
+  await expect(notice).toBeHidden();
+
+  const robots = await request.get("/robots.txt");
+  expect(robots.status()).toBe(200);
+  expect(await robots.text()).toContain("Disallow: /api/");
+  const icon = await request.get("/icon.svg");
+  expect(icon.status()).toBe(200);
+  expect(icon.headers()["content-type"]).toContain("image/svg+xml");
+  const sitemap = await request.get("/sitemap.xml");
+  expect(sitemap.status()).toBe(200);
 });

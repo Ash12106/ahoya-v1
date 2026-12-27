@@ -18,7 +18,7 @@ export default defineConfig({
   },
   webServer: {
     command:
-      "mkdir -p .next/standalone/public .next/standalone/.next/static && cp -R public/. .next/standalone/public/ && cp -R .next/static/. .next/standalone/.next/static/ && npm run start",
+      "mkdir -p .next/standalone/public .next/standalone/.next/static .next/standalone/legal-content && cp -R public/. .next/standalone/public/ && cp -R .next/static/. .next/standalone/.next/static/ && cp -R ../../docs/legal/drafts/. .next/standalone/legal-content/ && npm run start",
     url: `${baseURL}/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
