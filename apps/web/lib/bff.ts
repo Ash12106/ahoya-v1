@@ -94,7 +94,7 @@ export function originTokenHeaders(): Record<string, string> {
 export async function forwardJson(
   request: NextRequest,
   path: string,
-  method: "GET" | "POST" | "PATCH",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   body?: string,
 ): Promise<NextResponse> {
   const token = await apiSessionToken(request);

@@ -270,3 +270,35 @@ async def delete_profile_media(
         )
     await _drain_cleanup_pending(database, settings, user.user_id)
     return Response(status_code=204, headers={"Cache-Control": "private, no-store"})
+
+
+async def delete_profile_media_objects(database: Any, settings: Settings, user_id: str) -> int:
+    """Erase stored avatar/cover objects for account deletion.
+
+    Returns objects deleted. Raises HTTPException 503 when media exists
+    but storage is unconfigured or deletion fails, so account deletion
+    stops before personal records are removed.
+    """
+    profile = await database["profiles"].find_one({"user_id": user_id})
+    if profile is None:
+        return 0
+    keys: list[str] = []
+    for kind in ("avatar", "cover"):
+        media = profile.get(f"{kind}_media")
+        if isinstance(media, dict) and isinstance(media.get("object_key"), str):
+            keys.append(media["object_key"])
+    pending = profile.get("media_cleanup_pending")
+    if isinstance(pending, list):
+        keys.extend(key for key in pending if isinstance(key, str))
+    keys = [key for key in dict.fromkeys(keys) if key.startswith(f"profiles/{user_id}/")]
+    if not keys:
+        return 0
+    if not _configured(settings):
+        raise HTTPException(status_code=503, detail="media_storage_unavailable")
+    for key in keys:
+        try:
+            await asyncio.to_thread(_delete, settings, key)
+        except (BotoCoreError, ClientError) as exc:
+            logger.error("account_delete_media_failed", extra={"error_type": type(exc).__name__})
+            raise HTTPException(status_code=503, detail="media_delete_failed") from exc
+    return len(keys)
