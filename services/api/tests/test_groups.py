@@ -85,9 +85,10 @@ def test_group_lifecycle_membership_and_privacy() -> None:
         assert joined.status_code == 200, joined.text
         assert joined.json()["group"]["member_count"] == 2
         # Joining twice is idempotent.
-        assert web.post(f"/v1/groups/{group_id}/join", headers=member).json()["group"][
-            "member_count"
-        ] == 2
+        assert (
+            web.post(f"/v1/groups/{group_id}/join", headers=member).json()["group"]["member_count"]
+            == 2
+        )
 
         posted = web.post(
             f"/v1/groups/{group_id}/posts", headers=member, json={"body": "Group hello"}
@@ -122,9 +123,7 @@ def test_group_create_validation() -> None:
     web, _mongo, owner, _member = _setup()
     try:
         assert web.post("/v1/groups", headers=owner, json={"name": "ab"}).status_code == 422
-        contact = web.post(
-            "/v1/groups", headers=owner, json={"name": "mail a@b.example.com"}
-        )
+        contact = web.post("/v1/groups", headers=owner, json={"name": "mail a@b.example.com"})
         assert contact.status_code == 422
     finally:
         web.__exit__(None, None, None)
