@@ -8,7 +8,9 @@ services:
     plan: free
     dockerContext: .
     dockerfilePath: ./services/api/Dockerfile
-    dockerCommand: "sh -c 'uvicorn app.main:create_app --factory --host 0.0.0.0 --port ${PORT:-8000}'"
+    # No dockerCommand override: the Dockerfile CMD already binds $PORT.
+    # The previous override is suspected in the stale API deploy that left
+    # password routes missing; keep it out so blueprint sync cannot reapply it.
     healthCheckPath: /health/db
     autoDeployTrigger: "commit"
     envVars:
@@ -49,7 +51,6 @@ services:
     plan: free
     dockerContext: .
     dockerfilePath: ./apps/web/Dockerfile
-    dockerCommand: "node server.js"
     healthCheckPath: /health
     autoDeployTrigger: "commit"
     envVars:

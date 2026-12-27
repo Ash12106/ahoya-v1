@@ -13,9 +13,13 @@ router = APIRouter()
 
 
 @router.get("/health")
-async def liveness(request: Request) -> dict[str, str]:
-    """Report process liveness without depending on MongoDB."""
-    return {"status": "ok", "request_id": request.state.request_id}
+async def liveness(request: Request) -> dict[str, object]:
+    """Report liveness and deployed capabilities without MongoDB."""
+    return {
+        "status": "ok",
+        "request_id": request.state.request_id,
+        "features": {"password_auth": True},
+    }
 
 
 @router.get("/health/db", response_model=None)
