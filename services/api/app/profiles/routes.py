@@ -567,9 +567,7 @@ async def get_public_profile(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     """Return only public fields for a profile; never contact or birth data."""
-    await require_profile(
-        request.app.state.database, user.user_id, request.app.state.settings
-    )
+    await require_profile(request.app.state.database, user.user_id, request.app.state.settings)
     normalized = username.strip().lower()
     if not re.fullmatch(r"[a-z0-9_]{3,24}", normalized):
         raise HTTPException(status_code=404, detail="profile_not_found")

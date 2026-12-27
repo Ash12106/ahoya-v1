@@ -302,8 +302,7 @@ def test_consent_withdrawal_restricts_social_routes() -> None:
         assert web.get("/v1/posts", headers=bob).status_code == 200
         # Safety and rights exits stay open after withdrawal.
         assert (
-            web.post("/v1/blocks", headers=alice, json={"username": "bob_mod"}).status_code
-            == 201
+            web.post("/v1/blocks", headers=alice, json={"username": "bob_mod"}).status_code == 201
         )
         assert (
             web.post(

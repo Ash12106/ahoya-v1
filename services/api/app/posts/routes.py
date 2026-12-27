@@ -17,6 +17,7 @@ from app.rate_limit import enforce_shared_rate_limit
 logger = logging.getLogger("ahoya.posts")
 router = APIRouter(prefix="/v1/posts", tags=["posts"])
 
+
 class PostCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 

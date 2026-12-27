@@ -40,8 +40,6 @@ class GroupCreate(BaseModel):
         return _clean_text(value)
 
 
-
-
 def _members(document: dict[str, Any]) -> list[str]:
     members = document.get("member_user_ids")
     if not isinstance(members, list):
