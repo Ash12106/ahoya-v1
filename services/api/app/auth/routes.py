@@ -279,6 +279,7 @@ async def register_password_account(
     assertion = await password_assertion(request, email)
     settings = request.app.state.settings
     email_hash = hash_email(email, settings)
+    request.app.state.last_register_stage = "rate_limit"
     await enforce_shared_rate_limit(
         request.app.state.database,
         settings,
@@ -298,7 +299,9 @@ async def register_password_account(
     now = datetime.now(UTC)
     user_id = uuid4().hex
     database = request.app.state.database
+    request.app.state.last_register_stage = "hash"
     password_hash = await asyncio.to_thread(hash_password, payload.password)
+    request.app.state.last_register_stage = "transaction"
     client = request.app.state.mongo_client
     try:
         async with (
@@ -361,6 +364,7 @@ async def register_password_account(
             extra={"error_type": type(exc).__name__, "error_code": getattr(exc, "code", None)},
         )
         raise HTTPException(status_code=503) from exc
+    request.app.state.last_register_stage = "created"
     response.headers["Cache-Control"] = "private, no-store"
     return {"created": True, "email_verification": "pending_mail_not_configured"}
 
