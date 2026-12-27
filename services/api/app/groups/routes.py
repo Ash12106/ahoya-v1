@@ -10,8 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pymongo.errors import PyMongoError
 
+from app.access import content_filter_allows, require_profile
 from app.auth.dependencies import AuthenticatedUser, require_user
-from app.posts.routes import PostCreate, content_filter_allows, public_post
+from app.posts.routes import PostCreate, public_post
 from app.rate_limit import enforce_shared_rate_limit
 
 logger = logging.getLogger("ahoya.groups")
@@ -39,34 +40,6 @@ class GroupCreate(BaseModel):
         return _clean_text(value)
 
 
-async def require_profile(database: Any, user_id: str, settings: Any = None) -> dict[str, Any]:
-    """Completed profile plus active terms/privacy consent.
-
-    Withdrawal must restrict use, not only erase data: without active
-    consent the member cannot use social routes until they re-consent.
-    """
-    profile = await database["profiles"].find_one(
-        {"user_id": user_id},
-        projection={"username": 1, "display_name": 1},
-    )
-    if profile is None or not profile.get("username"):
-        raise HTTPException(status_code=403, detail="profile_required")
-    versions = {
-        "terms_of_service": getattr(settings, "terms_of_service_notice_version", None),
-        "privacy_notice": getattr(settings, "privacy_notice_version", None),
-    }
-    for purpose, version in versions.items():
-        query: dict[str, Any] = {
-            "user_id": user_id,
-            "purpose": purpose,
-            "withdrawn_at": {"$exists": False},
-        }
-        if version:
-            query["notice_version"] = version
-        accepted = await database["consent_events"].find_one(query)
-        if accepted is None:
-            raise HTTPException(status_code=403, detail="consent_required")
-    return dict(profile)
 
 
 def _members(document: dict[str, Any]) -> list[str]:
@@ -142,6 +115,7 @@ async def list_groups(
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     try:
         cursor = database["groups"].find({})
         documents: list[dict[str, Any]] = []
@@ -233,6 +207,7 @@ async def list_group_posts(
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     await _require_member(database, group_id, user.user_id)
     from app.moderation.routes import blocked_user_ids
 
@@ -339,6 +314,7 @@ async def update_group(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     await _require_owner(database, group_id, user.user_id)
     changes = payload.model_dump(exclude_none=True)
     if not changes:
@@ -390,6 +366,7 @@ async def transfer_group(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
+    await require_profile(database, user.user_id, request.app.state.settings)
     group = await _require_owner(database, group_id, user.user_id)
     profile = await database["profiles"].find_one(
         {"username": payload.username}, projection={"user_id": 1}

@@ -15,10 +15,10 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pymongo.errors import PyMongoError
 
+from app.access import content_filter_allows, require_profile
 from app.auth.dependencies import AuthenticatedUser, require_user
-from app.groups.routes import require_profile
 from app.moderation.routes import blocked_user_ids
-from app.posts.routes import PostCreate, content_filter_allows
+from app.posts.routes import PostCreate
 from app.rate_limit import enforce_shared_rate_limit
 
 logger = logging.getLogger("ahoya.stories")

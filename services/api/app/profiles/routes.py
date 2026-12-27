@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
+from app.access import content_filter_allows, require_profile
 from app.auth.dependencies import AuthenticatedUser, require_user
 from app.auth.security import (
     decrypt_date_of_birth,
@@ -53,7 +54,7 @@ class ProfileUpdate(BaseModel):
     username: str = Field(min_length=3, max_length=24, pattern=r"^[a-z0-9_]+$")
     display_name: str = Field(min_length=1, max_length=80)
     date_of_birth: date | None = None
-    date_of_birth_source: str | None = Field(default=None, pattern=r"^on_device_ocr$")
+    date_of_birth_source: str | None = Field(default=None, pattern=r"^self_declared$")
     cover_alt_text: str = Field(default="", max_length=250)
     contact_email: str | None = Field(default=None, max_length=254)
     phone_number: str | None = Field(default=None, max_length=32)
@@ -66,7 +67,14 @@ class ProfileUpdate(BaseModel):
         value = value.strip()
         if not value.isascii():
             raise ValueError("Username must use ASCII letters, numbers, or underscores")
-        return value.lower()
+        normalized = value.lower()
+        digits = sum(character.isdigit() for character in normalized)
+        phone_like = digits >= 10 and all(
+            character.isdigit() or character == "_" for character in normalized
+        )
+        if phone_like:
+            raise ValueError("Username cannot be a phone number")
+        return normalized
 
     @field_validator("date_of_birth", mode="before")
     @classmethod
@@ -83,9 +91,7 @@ class ProfileUpdate(BaseModel):
         if any(unicodedata.category(character) in {"Cc", "Cs"} for character in value):
             raise ValueError("Profile text contains unsupported characters")
         # Public fields get the same contact-detail filter as posts.
-        if re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", value) or re.search(
-            r"(?:\+?\d[\s()-]*){10,}", value
-        ):
+        if not content_filter_allows(value):
             raise ValueError("Profile text cannot include contact details")
         return value
 
@@ -433,7 +439,7 @@ async def update_profile(
                     )
                 if consent is None:
                     raise HTTPException(status_code=403)
-                if payload.date_of_birth_source != "on_device_ocr":
+                if payload.date_of_birth_source != "self_declared":
                     raise HTTPException(status_code=422)
 
             stored_dob = existing_dob or payload.date_of_birth
@@ -561,7 +567,9 @@ async def get_public_profile(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     """Return only public fields for a profile; never contact or birth data."""
-    del user
+    await require_profile(
+        request.app.state.database, user.user_id, request.app.state.settings
+    )
     normalized = username.strip().lower()
     if not re.fullmatch(r"[a-z0-9_]{3,24}", normalized):
         raise HTTPException(status_code=404, detail="profile_not_found")

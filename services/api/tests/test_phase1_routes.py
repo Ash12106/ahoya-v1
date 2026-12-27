@@ -346,7 +346,7 @@ def test_session_profile_consent_and_logout_use_server_side_state() -> None:
                 "username": "profile_owner",
                 "display_name": "Profile Owner",
                 "date_of_birth": "1998-03-14",
-                "date_of_birth_source": "on_device_ocr",
+                "date_of_birth_source": "self_declared",
                 "cover_alt_text": "",
                 "contact_email": "ash@example.com",
                 "phone_number": "+91 (98765) 43210",
@@ -358,6 +358,7 @@ def test_session_profile_consent_and_logout_use_server_side_state() -> None:
         assert saved.json()["profile"]["phone_number"] == "+919876543210"
         assert saved.json()["contact_email_changes_remaining"] == 2
         profile_document = next(iter(mongo.database["profiles"].documents.values()))
+        assert profile_document["date_of_birth_source"] == "self_declared"
         assert "1998-03-14" not in json.dumps(profile_document, default=str)
         assert "ash@example.com" not in json.dumps(profile_document, default=str)
         assert "+919876543210" not in json.dumps(profile_document, default=str)

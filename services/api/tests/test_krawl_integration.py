@@ -205,7 +205,7 @@ async def test_real_database_login_profile_encryption_replay_and_logout() -> Non
                     "username": "test_person",
                     "display_name": "Test Person",
                     "date_of_birth": "2000-01-02",
-                    "date_of_birth_source": "on_device_ocr",
+                    "date_of_birth_source": "self_declared",
                     "cover_alt_text": "",
                 },
             )
@@ -231,7 +231,7 @@ async def test_real_database_login_profile_encryption_replay_and_logout() -> Non
                     "username": "test_person",
                     "display_name": "Test Person",
                     "date_of_birth": "2000-01-02",
-                    "date_of_birth_source": "on_device_ocr",
+                    "date_of_birth_source": "self_declared",
                     "cover_alt_text": "",
                 },
             )
@@ -244,7 +244,7 @@ async def test_real_database_login_profile_encryption_replay_and_logout() -> Non
                     "username": "test_person",
                     "display_name": "Test Person",
                     "date_of_birth": "2000-01-03",
-                    "date_of_birth_source": "on_device_ocr",
+                    "date_of_birth_source": "self_declared",
                     "cover_alt_text": "",
                 },
             )
