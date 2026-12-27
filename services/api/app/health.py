@@ -21,6 +21,8 @@ async def liveness(request: Request) -> dict[str, object]:
         "features": {"password_auth": True},
         "writes_ready": bool(getattr(request.app.state, "phase1_writes_ready", False)),
         "startup_stage": getattr(request.app.state, "startup_stage", "unknown"),
+        "last_store_error_code": getattr(request.app.state, "last_store_error_code", None),
+        "last_store_error_type": getattr(request.app.state, "last_store_error_type", None),
     }
 
 

@@ -354,6 +354,8 @@ async def register_password_account(
         # Generic response: do not reveal whether the email is registered.
         pass
     except PyMongoError as exc:
+        request.app.state.last_store_error_code = getattr(exc, "code", None)
+        request.app.state.last_store_error_type = type(exc).__name__
         logger.error(
             "password_register_store_failed",
             extra={"error_type": type(exc).__name__, "error_code": getattr(exc, "code", None)},
