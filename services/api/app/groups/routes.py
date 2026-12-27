@@ -119,12 +119,17 @@ async def list_groups(
     response: Response,
     user: Annotated[AuthenticatedUser, Depends(require_user)],
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0, le=1000)] = 0,
 ) -> dict[str, Any]:
     database = request.app.state.database
     try:
         cursor = database["groups"].find({})
         documents: list[dict[str, Any]] = []
+        skipped = 0
         async for document in cursor.sort("created_at", -1):
+            if skipped < offset:
+                skipped += 1
+                continue
             documents.append(document)
             if len(documents) >= limit:
                 break
@@ -205,6 +210,7 @@ async def list_group_posts(
     response: Response,
     user: Annotated[AuthenticatedUser, Depends(require_user)],
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0, le=1000)] = 0,
 ) -> dict[str, Any]:
     database = request.app.state.database
     await _require_member(database, group_id, user.user_id)
@@ -214,7 +220,11 @@ async def list_group_posts(
             projection={"author_user_id": 1, "body": 1, "created_at": 1, "group_id": 1},
         )
         documents: list[dict[str, Any]] = []
+        skipped = 0
         async for document in cursor.sort("created_at", -1):
+            if skipped < offset:
+                skipped += 1
+                continue
             documents.append(document)
             if len(documents) >= limit:
                 break
@@ -249,7 +259,7 @@ async def create_group_post(
     await enforce_shared_rate_limit(
         database,
         request.app.state.settings,
-        "group-post-create",
+        "post-create",
         user.user_id,
         limit=10,
         window_seconds=60,

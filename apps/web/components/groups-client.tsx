@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Group = {
   id: string;
@@ -32,17 +32,18 @@ export function GroupsClient() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [draft, setDraft] = useState("");
+  const openRequest = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (offset = 0) => {
     const data = await readJson<{ groups: Group[] }>(
-      await fetch("/api/groups", { cache: "no-store" }),
+      await fetch(`/api/groups?limit=20&offset=${offset}`, { cache: "no-store" }),
     );
     if (!data) {
       setError("Groups could not load. Try again.");
-      setGroups([]);
+      if (offset === 0) setGroups([]);
       return;
     }
-    setGroups(data.groups);
+    setGroups((current) => (offset === 0 || !current ? data.groups : [...current, ...data.groups]));
   }, []);
 
   useEffect(() => {
@@ -53,11 +54,18 @@ export function GroupsClient() {
     if (busy || name.trim().length < 3) return;
     setBusy(true);
     setError(null);
-    const response = await fetch("/api/groups", {
+    let response: Response;
+    try {
+      response = await fetch("/api/groups", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: name.trim(), description: description.trim() }),
-    });
+        body: JSON.stringify({ name: name.trim(), description: description.trim() }),
+      });
+    } catch {
+      setBusy(false);
+      setError("Group could not be created. Try again.");
+      return;
+    }
     setBusy(false);
     if (!response.ok) {
       setError(
@@ -90,25 +98,39 @@ export function GroupsClient() {
     await load();
   }
 
-  async function openPosts(group: Group) {
+  async function openPosts(group: Group, offset = 0) {
+    const ticket = ++openRequest.current;
     setOpenId(group.id);
-    setDraft("");
+    if (offset === 0) setDraft("");
     const data = await readJson<{ posts: Post[] }>(
-      await fetch(`/api/groups/${group.id}/posts`, { cache: "no-store" }),
+      await fetch(`/api/groups/${group.id}/posts?limit=20&offset=${offset}`, {
+        cache: "no-store",
+      }),
     );
-    setPosts(data?.posts ?? []);
-    if (!data) setError("Group posts could not load.");
+    if (ticket !== openRequest.current) return;
+    if (!data) {
+      setError("Group posts could not load.");
+      return;
+    }
+    setPosts((current) => (offset === 0 ? data.posts : [...current, ...data.posts]));
   }
 
   async function post(group: Group) {
     const body = draft.trim();
     if (!body || busy) return;
     setBusy(true);
-    const response = await fetch(`/api/groups/${group.id}/posts`, {
+    let response: Response;
+    try {
+      response = await fetch(`/api/groups/${group.id}/posts`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body }),
-    });
+        body: JSON.stringify({ body }),
+      });
+    } catch {
+      setBusy(false);
+      setError("Post could not be published. Try again.");
+      return;
+    }
     setBusy(false);
     if (!response.ok) {
       setError(
@@ -182,6 +204,7 @@ export function GroupsClient() {
                     {group.is_owner ? " · You own this group" : ""}
                   </p>
                 </div>
+                {group.is_owner ? null : (
                 <button
                   type="button"
                   onClick={() => void membership(group)}
@@ -189,6 +212,7 @@ export function GroupsClient() {
                 >
                   {group.is_member ? "Leave" : "Join"}
                 </button>
+                )}
               </div>
               {group.is_member ? (
                 <div className="mt-4 border-t border-line-cool pt-4">
@@ -221,6 +245,15 @@ export function GroupsClient() {
                       >
                         Post
                       </button>
+                      {posts.length >= 20 ? (
+                        <button
+                          type="button"
+                          onClick={() => void openPosts(group, posts.length)}
+                          className="mt-3 text-sm font-semibold text-brand hover:underline"
+                        >
+                          Load more posts
+                        </button>
+                      ) : null}
                       {posts.length === 0 ? (
                         <p className="mt-4 text-sm text-muted-soft">No posts in this group yet.</p>
                       ) : (
@@ -245,6 +278,15 @@ export function GroupsClient() {
           ))}
         </ul>
       )}
+      {groups !== null && groups.length >= 20 ? (
+        <button
+          type="button"
+          onClick={() => void load(groups.length)}
+          className="mt-6 text-sm font-semibold text-brand hover:underline"
+        >
+          Load more groups
+        </button>
+      ) : null}
     </div>
   );
 }

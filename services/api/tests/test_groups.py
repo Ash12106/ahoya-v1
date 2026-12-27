@@ -67,6 +67,8 @@ def test_group_lifecycle_membership_and_privacy() -> None:
         group_id = group["id"]
 
         listed = web.get("/v1/groups", headers=member)
+        assert "owner_user_id" not in listed.text
+        assert "member_user_ids" not in listed.text
         assert listed.status_code == 200
         assert listed.json()["groups"][0]["is_member"] is False
 
@@ -100,6 +102,7 @@ def test_group_lifecycle_membership_and_privacy() -> None:
 
         group_posts = web.get(f"/v1/groups/{group_id}/posts", headers=owner)
         assert [post["body"] for post in group_posts.json()["posts"]] == ["Group hello"]
+        assert "author_user_id" not in group_posts.text
         # Group posts stay out of the public feed.
         feed = web.get("/v1/posts", headers=owner)
         assert feed.json() == {"posts": []}

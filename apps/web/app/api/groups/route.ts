@@ -5,7 +5,13 @@ import { forwardJson, invalidJsonResponse, originIsAllowed, readLimitedJsonBody 
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  return forwardJson(request, "/v1/groups", "GET");
+  const limit = request.nextUrl.searchParams.get("limit");
+  const offset = request.nextUrl.searchParams.get("offset");
+  const query = new URLSearchParams();
+  if (limit && /^\d{1,2}$/.test(limit)) query.set("limit", limit);
+  if (offset && /^\d{1,4}$/.test(offset)) query.set("offset", offset);
+  const suffix = query.size ? `?${query.toString()}` : "";
+  return forwardJson(request, `/v1/groups${suffix}`, "GET");
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {

@@ -46,10 +46,6 @@ def _matches(document: dict[str, Any], name: str, value: Any) -> bool:
         return (name in document) == value["$exists"]
     if isinstance(value, dict) and "$gt" in value:
         return actual is not None and actual > value["$gt"]
-    if isinstance(value, dict) and "$in" in value:
-        return actual in value["$in"] or (
-            isinstance(actual, list) and any(item in value["$in"] for item in actual)
-        )
     if isinstance(actual, list) and not isinstance(value, list):
         return value in actual
     return actual == value
@@ -176,38 +172,6 @@ class FakeCollection:
                 current = document.get(field)
                 if isinstance(current, list):
                     document[field] = [item for item in current if item != value]
-            for field, amount in update.get("$inc", {}).items():
-                document[field] = document.get(field, 0) + amount
-
-
-    async def delete_one(self, query: dict[str, Any]) -> Any:
-        for key, document in list(self.documents.items()):
-            if all(_matches(document, name, value) for name, value in query.items()):
-                del self.documents[key]
-                return type("Result", (), {"deleted_count": 1})()
-        return type("Result", (), {"deleted_count": 0})()
-
-    async def delete_many(self, query: dict[str, Any]) -> Any:
-        keys = [
-            key
-            for key, document in self.documents.items()
-            if all(_matches(document, name, value) for name, value in query.items())
-        ]
-        for key in keys:
-            del self.documents[key]
-        return type("Result", (), {"deleted_count": len(keys)})()
-
-    async def update_many(self, query: dict[str, Any], update: dict[str, Any]) -> Any:
-        count = 0
-        for document in self.documents.values():
-            if all(_matches(document, name, value) for name, value in query.items()):
-                count += 1
-                document.update(update.get("$set", {}))
-                for field, value in update.get("$pull", {}).items():
-                    current = document.get(field)
-                    if isinstance(current, list):
-                        document[field] = [item for item in current if item != value]
-        return type("Result", (), {"modified_count": count})()
 
 
 class FakeDatabase:

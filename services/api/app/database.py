@@ -157,8 +157,6 @@ async def ensure_group_indexes(database: AsyncDatabase[dict[str, object]]) -> No
     await database["groups"].create_indexes(
         [
             IndexModel([("created_at", DESCENDING)], name="groups_created_desc"),
-            IndexModel([("member_user_ids", ASCENDING)], name="groups_member"),
-            IndexModel([("owner_user_id", ASCENDING)], name="groups_owner"),
         ]
     )
     await database["posts"].create_indexes(
