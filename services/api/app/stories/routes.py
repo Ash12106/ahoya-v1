@@ -26,14 +26,24 @@ router = APIRouter(prefix="/v1/stories", tags=["stories"])
 STORY_LIFETIME = timedelta(hours=24)
 
 
-def _public_story(document: dict[str, Any], author: dict[str, Any] | None) -> dict[str, Any]:
-    created_at = document.get("created_at")
-    expires_at = document.get("expires_at")
+def _iso(value: object) -> str | None:
+    if not isinstance(value, datetime):
+        return None
+    # MongoDB returns naive UTC datetimes; label them so clients do not
+    # parse the expiry as local time.
+    aware = value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    return aware.isoformat()
+
+
+def _public_story(
+    document: dict[str, Any], author: dict[str, Any] | None, user_id: str = ""
+) -> dict[str, Any]:
     return {
         "id": document.get("_id"),
         "body": document.get("body"),
-        "created_at": created_at.isoformat() if isinstance(created_at, datetime) else None,
-        "expires_at": expires_at.isoformat() if isinstance(expires_at, datetime) else None,
+        "is_mine": document.get("author_user_id") == user_id,
+        "created_at": _iso(document.get("created_at")),
+        "expires_at": _iso(document.get("expires_at")),
         "author": {
             "username": author.get("username") if author else None,
             "display_name": author.get("display_name") if author else None,
@@ -74,7 +84,7 @@ async def create_story(
         logger.warning("story_create_failed", extra={"error_type": type(exc).__name__})
         raise HTTPException(status_code=503) from exc
     response.headers["Cache-Control"] = "private, no-store"
-    return {"story": _public_story(document, profile)}
+    return {"story": _public_story(document, profile, user.user_id)}
 
 
 @router.get("")
@@ -97,7 +107,9 @@ async def list_stories(
                 {"user_id": document.get("author_user_id")},
                 projection={"username": 1, "display_name": 1},
             )
-            stories.append(_public_story(dict(document), dict(author) if author else None))
+            stories.append(
+                _public_story(dict(document), dict(author) if author else None, user.user_id)
+            )
             if len(stories) >= limit:
                 break
         await cursor.close()

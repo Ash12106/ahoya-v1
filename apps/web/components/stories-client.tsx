@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 type Story = {
   id: string;
   body: string;
+  is_mine: boolean;
   expires_at: string | null;
   author: { username: string | null; display_name: string | null };
 };
@@ -29,6 +30,24 @@ export function StoriesClient() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function remove(id: string) {
+    const response = await fetch(`/api/stories/${id}`, { method: "DELETE" });
+    if (!response.ok) {
+      setError("Story could not be deleted. Try again.");
+      return;
+    }
+    await load();
+  }
+
+  async function report(id: string) {
+    const response = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target_type: "story", target_id: id, reason: "other" }),
+    });
+    setError(response.ok ? "Report sent to moderators." : "Report could not be sent. Try again.");
+  }
 
   async function submit() {
     const body = draft.trim();
@@ -56,7 +75,7 @@ export function StoriesClient() {
   return (
     <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-8">
       <h1 className="text-3xl font-semibold tracking-tight text-ink">Stories</h1>
-      <p className="mt-2 text-sm text-muted-soft">Text stories disappear after 24 hours.</p>
+      <p className="mt-2 text-sm text-muted-soft">Text stories are visible to every signed-in member and disappear after 24 hours.</p>
       <div className="mt-6 rounded-2xl border border-line-cool bg-white p-4">
         <label className="text-sm font-medium text-ink" htmlFor="story-body">
           Share a story
@@ -104,6 +123,17 @@ export function StoriesClient() {
                 ) : null}
               </p>
               <p className="mt-2 whitespace-pre-wrap text-base leading-7 text-ink">{story.body}</p>
+              <div className="mt-3 flex gap-3 text-xs font-medium text-muted-soft">
+                {story.is_mine ? (
+                  <button type="button" onClick={() => void remove(story.id)} className="hover:text-brand">
+                    Delete
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => void report(story.id)} className="hover:text-brand">
+                    Report
+                  </button>
+                )}
+              </div>
               {story.expires_at ? (
                 <p className="mt-3 text-xs text-muted-soft">
                   Disappears {new Date(story.expires_at).toLocaleString()}

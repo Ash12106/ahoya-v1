@@ -50,3 +50,38 @@ def test_story_lifecycle_expiry_block_and_delete() -> None:
         assert web.get("/v1/stories", headers=bob).json()["stories"] == []
     finally:
         web.__exit__(None, None, None)
+
+
+def test_expired_story_cannot_be_reported() -> None:
+    settings, private_key = make_settings(enabled=False)
+    mongo = FakeMongoClient()
+    app = create_app(
+        settings=settings,
+        mongo_client_factory=lambda uri: cast(AsyncMongoClient, mongo),
+        initialize_indexes=False,
+    )
+    web = TestClient(app)
+    web.__enter__()
+    app.state.phase1_writes_ready = True
+    try:
+        alice = _login(web, private_key, "subject-alice", "alice_story")
+        bob = _login(web, private_key, "subject-bob", "bob_story")
+        created = web.post("/v1/stories", headers=bob, json={"body": "report me"})
+        story_id = created.json()["story"]["id"]
+        assert created.json()["story"]["is_mine"] is True
+        live = web.post(
+            "/v1/reports",
+            headers=alice,
+            json={"target_type": "story", "target_id": story_id, "reason": "other"},
+        )
+        assert live.status_code == 201, live.text
+        document = mongo["ahoya_test"]["stories"].documents[story_id]
+        document["expires_at"] = datetime.now(UTC) - timedelta(minutes=1)
+        expired = web.post(
+            "/v1/reports",
+            headers=alice,
+            json={"target_type": "story", "target_id": story_id, "reason": "spam"},
+        )
+        assert expired.status_code == 404
+    finally:
+        web.__exit__(None, None, None)
