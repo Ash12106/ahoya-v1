@@ -94,7 +94,10 @@ def create_app(
                 app.state.phase1_writes_ready = False
                 logger.error(
                     "database_startup_check_failed",
-                    extra={"error_type": type(exc).__name__},
+                    extra={
+                        "error_type": type(exc).__name__,
+                        "error_code": getattr(exc, "code", None),
+                    },
                 )
             yield
         finally:
