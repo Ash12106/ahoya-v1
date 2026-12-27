@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+
 import { isSignInConfigured } from "@/auth";
 import { PasswordAuthForm } from "@/components/password-auth-form";
 
@@ -22,6 +24,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ callbackUrl?: string | string[] }>;
 }) {
+  await connection();
   const { callbackUrl } = await searchParams;
   return (
     <PasswordAuthForm

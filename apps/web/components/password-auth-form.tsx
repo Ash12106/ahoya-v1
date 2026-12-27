@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 type Mode = "signin" | "signup" | "forgot";
 
@@ -26,6 +26,10 @@ export function PasswordAuthForm({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  // Block native submission until hydration: a pre-hydration submit would
+  // POST the password to the page URL and reload with a blank form.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -171,10 +175,10 @@ export function PasswordAuthForm({
         {notice ? <p className="text-sm text-muted-soft">{notice}</p> : null}
         <button
           className="w-full rounded-full bg-brand px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-disabled"
-          disabled={busy}
+          disabled={busy || !ready}
           type="submit"
         >
-          {busy ? "Working..." : copy[mode].submit}
+          {busy ? "Working..." : ready ? copy[mode].submit : "Loading..."}
         </button>
       </form>
       {googleConfigured && mode !== "forgot" ? (

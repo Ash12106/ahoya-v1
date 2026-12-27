@@ -68,6 +68,7 @@ def test_liveness_returns_a_generated_request_id() -> None:
     assert response.json()["status"] == "ok"
     assert response.json()["request_id"] == response.headers["x-request-id"]
     assert response.json()["request_id"]
+    assert response.json()["features"] == {"password_auth": True}
 
 
 def test_database_health_passes_for_a_successful_ping() -> None:

@@ -71,6 +71,7 @@ test("sign-up and sign-in pages expose email password forms", async ({ page }) =
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.locator('input[name="password"]')).toBeVisible();
   await expect(page.getByLabel("Confirm password")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create account" })).toBeEnabled();
 
   await page.goto("/signin");
   await expect(page.getByRole("heading", { name: "Sign in to Ahoya" })).toBeVisible();
