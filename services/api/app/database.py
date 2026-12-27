@@ -12,6 +12,25 @@ from pymongo.read_concern import ReadConcern
 logger = logging.getLogger("ahoya.database")
 
 
+async def _create_indexes_resilient(
+    database: AsyncDatabase[dict[str, object]],
+    collection: str,
+    indexes: list[IndexModel],
+) -> None:
+    """Create one collection's indexes; log and continue on conflict."""
+    try:
+        await database[collection].create_indexes(indexes)
+    except PyMongoError as exc:
+        logger.error(
+            "index_group_failed",
+            extra={
+                "collection": collection,
+                "error_type": type(exc).__name__,
+                "error_code": getattr(exc, "code", None),
+            },
+        )
+
+
 async def ensure_foundation_indexes(
     database: AsyncDatabase[dict[str, object]], retention_days: int
 ) -> None:
@@ -62,17 +81,7 @@ async def ensure_foundation_indexes(
         ),
     )
     for collection, indexes in groups:
-        try:
-            await database[collection].create_indexes(indexes)
-        except PyMongoError as exc:
-            logger.error(
-                "foundation_index_group_failed",
-                extra={
-                    "collection": collection,
-                    "error_type": type(exc).__name__,
-                    "error_code": getattr(exc, "code", None),
-                },
-            )
+        await _create_indexes_resilient(database, collection, indexes)
 
 
 async def supports_phase1_transactions(
@@ -125,16 +134,20 @@ async def ensure_phase1_indexes(database: AsyncDatabase[dict[str, object]]) -> N
     if "users_google_subject_unique" in existing:
         await database["users"].drop_index("users_google_subject_unique")
     for collection in ("email_verification_tokens", "password_reset_tokens"):
-        await database[collection].create_indexes(
+        await _create_indexes_resilient(
+            database,
+            collection,
             [
                 IndexModel(
                     [("expires_at", ASCENDING)],
                     expireAfterSeconds=0,
                     name=f"{collection}_expiry_ttl",
                 ),
-            ]
+            ],
         )
-    await database["auth_sessions"].create_indexes(
+    await _create_indexes_resilient(
+        database,
+        "auth_sessions",
         [
             IndexModel(
                 [("expires_at", ASCENDING)],
@@ -148,25 +161,31 @@ async def ensure_phase1_indexes(database: AsyncDatabase[dict[str, object]]) -> N
             IndexModel(
                 [("session_id", ASCENDING)],
                 unique=True,
-                name="auth_sessions_session_id_unique",
+                name="auth_sessions_session_id_unique_v2",
+                partialFilterExpression={"session_id": {"$type": "string"}},
             ),
-        ]
+        ],
     )
-    await database["auth_assertion_replays"].create_indexes(
+    await _create_indexes_resilient(
+        database,
+        "auth_assertion_replays",
         [
             IndexModel(
                 [("expires_at", ASCENDING)],
                 expireAfterSeconds=0,
                 name="auth_assertion_replays_expiry_ttl",
             ),
-        ]
+        ],
     )
-    await database["profiles"].create_indexes(
+    await _create_indexes_resilient(
+        database,
+        "profiles",
         [
             IndexModel(
                 [("user_id", ASCENDING)],
                 unique=True,
-                name="profiles_user_unique",
+                name="profiles_user_unique_v2",
+                partialFilterExpression={"user_id": {"$type": "string"}},
             ),
             IndexModel(
                 [("username", ASCENDING)],
@@ -175,7 +194,7 @@ async def ensure_phase1_indexes(database: AsyncDatabase[dict[str, object]]) -> N
                 partialFilterExpression={"username": {"$type": "string"}},
                 name="profiles_username_unique",
             ),
-        ]
+        ],
     )
     # Provenance correction: the server never verified client OCR, so
     # stored dates of birth are self-declared. Idempotent backfill.
@@ -183,13 +202,15 @@ async def ensure_phase1_indexes(database: AsyncDatabase[dict[str, object]]) -> N
         {"date_of_birth_source": "on_device_ocr"},
         {"$set": {"date_of_birth_source": "self_declared"}},
     )
-    await database["consent_events"].create_indexes(
+    await _create_indexes_resilient(
+        database,
+        "consent_events",
         [
             IndexModel(
                 [("user_id", ASCENDING), ("consented_at", DESCENDING)],
                 name="consent_events_user_time",
             ),
-        ]
+        ],
     )
 
 
