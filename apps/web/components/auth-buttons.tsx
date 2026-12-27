@@ -11,7 +11,7 @@ export function AuthButtons({ configured, signedIn = false }: AuthButtonsProps) 
   if (signedIn) {
     return (
       <button
-        className="rounded-full border border-[#cfd4d5] px-5 py-2.5 text-sm font-medium transition hover:border-[#a90000] hover:text-[#a90000]"
+        className="onboarding-header-link min-h-11 rounded-full border border-[#c9c2b8] px-5 py-2.5 text-sm font-medium transition-colors hover:border-[#a90000] hover:text-[#a90000]"
         onClick={() => signOut({ redirectTo: "/" })}
         type="button"
       >
@@ -22,7 +22,7 @@ export function AuthButtons({ configured, signedIn = false }: AuthButtonsProps) 
 
   return (
     <button
-      className="rounded-full bg-[#a90000] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#850000] disabled:cursor-not-allowed disabled:bg-[#8d9295]"
+      className="primary-action min-h-14"
       disabled={!configured}
       onClick={() => signIn("google", { redirectTo: "/profile" })}
       type="button"

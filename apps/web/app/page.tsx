@@ -10,9 +10,9 @@ export default async function HomePage() {
   const session = process.env.AUTH_SECRET ? await auth() : null;
 
   return (
-    <main className="flex min-h-screen flex-col bg-[#f6f7f8] text-[#15191d]">
-      <header className="flex h-20 items-center justify-between border-b border-[#dfe3e5] px-6 sm:px-10">
-        <Link className="rounded-sm" href="/" aria-label="Ahoya home">
+    <main className="onboarding-page flex min-h-[100svh] flex-col bg-[#f3efe7] text-[#181715]">
+      <header className="onboarding-header">
+        <Link className="brand-home rounded-sm" href="/" aria-label="Ahoya home">
           <Image
             src="/ahoya-logo.png"
             alt=""
@@ -20,64 +20,76 @@ export default async function HomePage() {
             height={130}
             priority
             unoptimized
-            className="h-10 w-auto sm:h-12"
+            className="h-9 w-auto sm:h-11"
           />
         </Link>
-        {session ? (
-          <Link className="text-sm font-medium text-[#59636a] hover:text-[#a90000]" href="/profile">
-            Your profile
-          </Link>
-        ) : null}
+        <div className="flex items-center gap-4">
+          <p className="hidden text-xs font-semibold uppercase tracking-[0.16em] text-[#68645e] sm:block">Ahoya · Account setup</p>
+          {session ? (
+            <>
+              <Link className="onboarding-header-link" href="/profile">Your profile <span aria-hidden="true">↗</span></Link>
+              <AuthButtons configured={isSignInConfigured} signedIn />
+            </>
+          ) : null}
+        </div>
       </header>
 
-      <section className="mx-auto flex w-full max-w-6xl flex-1 items-center px-6 py-16 sm:px-10 lg:py-24">
-        <div className="grid w-full gap-14 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.6fr)] lg:items-end">
-          <div>
-            <p className="mb-6 text-sm font-medium text-[#a90000]">Welcome to Ahoya</p>
-            <h1 className="max-w-3xl text-5xl font-semibold leading-[1.04] tracking-[-0.055em] sm:text-7xl">
-              Your place starts with a profile.
-            </h1>
-            <p className="mt-7 max-w-xl text-lg leading-8 text-[#59636a]">
-              Sign in securely and set up your Ahoya account. Your profile settings are saved to the live MongoDB database.
+      <section className="onboarding-main">
+        <div className="onboarding-hero">
+          <div className="onboarding-copy">
+            <p className="eyebrow"><span className="eyebrow-rule" aria-hidden="true" /> A new space, your way</p>
+            <h1>{session ? <>Your Ahoya<br className="hidden sm:block" /> starts here.</> : <>Start with<br className="hidden sm:block" /> your own space.</>}</h1>
+            <p className="onboarding-lede">
+              {session
+                ? "Your account is ready. Add the details that will make your profile yours."
+                : "Create your account with Google. Then shape a profile that feels like you."}
             </p>
-            <div className="mt-9 flex flex-wrap items-center gap-4">
+            <div className="onboarding-action">
               {session ? (
-                <Link
-                  className="rounded-full bg-[#a90000] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#850000]"
-                  href="/profile"
-                >
-                  Open your profile
-                </Link>
+                <Link className="primary-action" href="/profile">Continue to your profile <span aria-hidden="true">→</span></Link>
               ) : (
                 <AuthButtons configured={isSignInConfigured} />
               )}
-              {session ? <AuthButtons configured={isSignInConfigured} signedIn /> : null}
+              {!session && !isSignInConfigured ? (
+                <p className="auth-note" role="status">Google sign-in is not configured yet. Add the OAuth settings to your local environment to enable account creation.</p>
+              ) : null}
+              <p className="action-caption">{session ? "Step 2 follows your Google sign-in." : "One sign-in. Then profile setup."}</p>
             </div>
           </div>
 
-          <aside className="border-l-2 border-[#a90000] py-2 pl-5" aria-label="Account setup status">
-            <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#59636a]">Account setup</p>
-            <p className="mt-2 text-lg font-medium">{session ? "Signed in" : "Google sign-in"}</p>
-            {session ? (
-              <p className="mt-2 text-sm leading-6 text-[#59636a]">
-                Your application session is active. Continue to your private profile settings.
-              </p>
-            ) : isSignInConfigured ? (
-              <p className="mt-2 text-sm leading-6 text-[#59636a]">
-                Continue with Google to create or access your account.
-              </p>
-            ) : (
-              <p className="mt-2 text-sm leading-6 text-[#59636a]">
-                Sign-in setup is incomplete. Add the Google OAuth settings and API assertion keys to your ignored local .env file.
-              </p>
-            )}
+          <aside className="onboarding-steps" aria-label="Account setup steps">
+            <div className="steps-heading">
+              <p className="eyebrow">Your first two steps</p>
+              <span className="steps-count" aria-hidden="true">01—02</span>
+            </div>
+            <ol>
+              <li className={session ? "setup-step is-done" : "setup-step is-current"}>
+                <span className="step-number">01</span>
+                <div>
+                  <h2>Make your account</h2>
+                  <p>{session ? "Signed in with Google" : "Continue with your Google account"}</p>
+                </div>
+                {session ? <span className="step-mark" aria-label="Complete">✓</span> : <span className="step-mark" aria-hidden="true">↗</span>}
+              </li>
+              <li className={session ? "setup-step is-current" : "setup-step"}>
+                <span className="step-number">02</span>
+                <div>
+                  <h2>Set up your profile</h2>
+                  <p>Choose a username and review your details</p>
+                </div>
+                <span className="step-mark" aria-hidden="true">→</span>
+              </li>
+            </ol>
+            <p className="steps-footnote">Your profile details are private until you choose to share them.</p>
           </aside>
+        </div>
+        <div className="onboarding-bottomline">
+          <span>AHOYA / PROFILE SETUP</span>
+          <span>Designed to begin with you</span>
         </div>
       </section>
 
-      <footer className="border-t border-[#dfe3e5] px-6 py-5 text-sm text-[#59636a] sm:px-10">
-        Ahoya account setup
-      </footer>
+      <footer className="onboarding-footer"><span>© Ahoya</span><span>Account creation is currently available with Google.</span></footer>
     </main>
   );
 }

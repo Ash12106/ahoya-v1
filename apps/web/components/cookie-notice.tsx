@@ -22,7 +22,7 @@ export function CookieNotice() {
   return (
     <aside
       aria-label="Cookie information"
-      className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-3xl flex-col gap-4 border border-[#d4d4d1] bg-[#fffefa] p-5 shadow-[0_20px_55px_-36px_rgba(0,0,0,0.55)] sm:flex-row sm:items-center sm:justify-between sm:p-6"
+      className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-3xl flex-col gap-3 border border-[#d4d4d1] bg-[#fffefa] p-4 shadow-[0_20px_55px_-36px_rgba(0,0,0,0.55)] sm:inset-x-4 sm:bottom-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-6"
       role="region"
     >
       <p className="max-w-2xl text-sm leading-6 text-[#41433f]">

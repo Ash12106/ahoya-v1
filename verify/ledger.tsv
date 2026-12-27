@@ -1,0 +1,7 @@
+id	kind	property	covers	covers_hash	command	level	red	status	checked_at	commit	ran_hash
+waived-apps-web-app-page-tsx	waived	This file only lays out the onboarding page; its conditional labels and action remain covered by the Playwright E2E suite.	apps/web/app/page.tsx	8fa11a9732eff9e3				waived	2026-12-27T13:02:24Z	e4eff72	
+waived-apps-web-app-profile-page-tsx	waived	This file preserves the existing auth redirect and only changes onboarding framing and spacing.	apps/web/app/profile/page.tsx	7b34a21d912a8dd0				waived	2026-12-27T13:02:24Z	e4eff72	
+waived-apps-web-components-profile-form-tsx	waived	This pass changes profile form grouping and copy; the existing save, consent, OCR and age logic is unchanged and is covered by project tests and API gates.	apps/web/components/profile-form.tsx	7f1983bb2784d76c				waived	2026-12-27T13:02:24Z	e4eff72	
+waived-apps-web-components-auth-buttons-tsx	waived	This file only applies shared button styles; sign-in and sign-out handlers are unchanged.	apps/web/components/auth-buttons.tsx	15a92d94ce26a218				waived	2026-12-27T13:02:24Z	e4eff72	
+waived-apps-web-components-cookie-notice-tsx	waived	This file only changes cookie notice spacing; persistence and acknowledgement behavior are unchanged.	apps/web/components/cookie-notice.tsx	cef380c1aad94e8e				waived	2026-12-27T13:02:24Z	e4eff72	
+waived-apps-web-tests-e2e-home-spec-ts	waived	This is test code; its onboarding, accessibility and route assertions are exercised by Playwright.	apps/web/tests/e2e/home.spec.ts	d5a4a8596a7fa2f2				waived	2026-12-27T13:02:25Z	e4eff72	

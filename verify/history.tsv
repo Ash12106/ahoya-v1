@@ -1,0 +1,7 @@
+ts	id	event	commit	hash	note	result
+2026-12-27T13:02:24Z	waived-apps-web-app-page-tsx	waive	e4eff72		This file only lays out the onboarding page; its conditional labels and action remain covered by the Playwright E2E suite.	waived
+2026-12-27T13:02:24Z	waived-apps-web-app-profile-page-tsx	waive	e4eff72		This file preserves the existing auth redirect and only changes onboarding framing and spacing.	waived
+2026-12-27T13:02:24Z	waived-apps-web-components-profile-form-tsx	waive	e4eff72		This pass changes profile form grouping and copy; the existing save, consent, OCR and age logic is unchanged and is covered by project tests and API gates.	waived
+2026-12-27T13:02:24Z	waived-apps-web-components-auth-buttons-tsx	waive	e4eff72		This file only applies shared button styles; sign-in and sign-out handlers are unchanged.	waived
+2026-12-27T13:02:24Z	waived-apps-web-components-cookie-notice-tsx	waive	e4eff72		This file only changes cookie notice spacing; persistence and acknowledgement behavior are unchanged.	waived
+2026-12-27T13:02:25Z	waived-apps-web-tests-e2e-home-spec-ts	waive	e4eff72		This is test code; its onboarding, accessibility and route assertions are exercised by Playwright.	waived

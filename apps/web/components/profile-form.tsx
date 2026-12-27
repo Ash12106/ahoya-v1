@@ -299,11 +299,11 @@ export function ProfileForm() {
   return (
     <section
       aria-labelledby="profile-heading"
-      className="profile-enter w-full max-w-3xl border border-[#d4d4d1] bg-[#f9f9f7] p-6 shadow-[0_24px_80px_-52px_rgba(0,0,0,0.45)] sm:p-10 lg:p-12"
+      className="profile-enter w-full max-w-4xl border border-[#d4d4d1] bg-[#fcfaf6] p-5 sm:p-8 lg:p-11"
     >
       <div className="mb-9 border-b border-[#d4d4d1] pb-8 sm:mb-11 sm:pb-10">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#a90000]">
-          Your space <span className="mx-2 text-[#888986]">/</span> Profile settings
+          02 / 02 <span className="mx-2 text-[#888986]">·</span> Profile setup
         </p>
         <h1
           className="mt-5 max-w-xl font-serif text-4xl font-medium leading-[1.02] tracking-[-0.045em] sm:text-6xl"
@@ -312,9 +312,14 @@ export function ProfileForm() {
           Make your profile yours.
         </h1>
         <p className="mt-5 max-w-xl text-base leading-7 text-[#51534f] sm:text-lg sm:leading-8">
-          Your profile settings are private and saved to Ahoya’s MongoDB database.
+          Choose your username and display name, then review the private details and notices below.
         </p>
       </div>
+
+      <ol aria-label="Account setup progress" className="profile-progress">
+        <li className="profile-progress-done"><span aria-hidden="true">✓</span><span>Account</span></li>
+        <li aria-current="step" className="profile-progress-current"><span>02</span><span>Profile</span></li>
+      </ol>
 
       <p aria-live="polite" className="sr-only" role="status">
         {status}
@@ -349,8 +354,31 @@ export function ProfileForm() {
       {settings ? (
         <>
           <form className="space-y-8" onSubmit={saveProfile}>
-          <div className="grid gap-6 sm:grid-cols-2">
-          <div className="grid gap-6 border-y border-[#d4d4d1] py-6 sm:grid-cols-2">
+          <section aria-labelledby="identity-heading" className="profile-form-section">
+            <div className="profile-section-heading">
+              <span aria-hidden="true">01</span>
+              <div><h2 id="identity-heading">The basics</h2><p>Your name and unique username</p></div>
+            </div>
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div>
+                <label className="mb-2 block text-sm font-medium" htmlFor="username">Username</label>
+                <input autoCapitalize="none" autoComplete="username" className="profile-input" id="username" maxLength={24} minLength={3} onChange={(event) => setUsername(event.target.value)} pattern="[A-Za-z0-9_]{3,24}" required spellCheck={false} value={username} />
+                <p className="mt-2 text-sm leading-6 text-[#59636a]">Choose 3–24 letters, numbers, or underscores. Usernames are case-insensitive and must be unique.</p>
+              </div>
+              <div>
+                <label className="mb-2 block text-sm font-medium" htmlFor="display-name">Display name</label>
+                <input autoComplete="name" className="profile-input" id="display-name" maxLength={80} onChange={(event) => setDisplayName(event.target.value)} required value={displayName} />
+                <p className="mt-2 text-sm leading-6 text-[#59636a]">This is the name shown on your profile.</p>
+              </div>
+            </div>
+          </section>
+
+          <section aria-labelledby="photos-heading" className="profile-form-section">
+            <div className="profile-section-heading">
+              <span aria-hidden="true">+</span>
+              <div><h2 id="photos-heading">Add a little character</h2><p>Photos are optional and stored privately</p></div>
+            </div>
+            <div className="grid gap-6 border-y border-[#d4d4d1] py-6 sm:grid-cols-2">
             {(["avatar", "cover"] as const).map((kind) => {
               const present = kind === "avatar" ? avatarPresent : coverPresent;
               const label = kind === "avatar" ? "Profile photo" : "Cover image";
@@ -394,55 +422,25 @@ export function ProfileForm() {
                 </div>
               );
             })}
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium" htmlFor="username">
-              Username
-            </label>
-            <input
-              autoCapitalize="none"
-              autoComplete="username"
-              className="w-full rounded-none border border-[#b9bbb7] bg-white px-4 py-3 text-base focus-visible:border-[#a90000]"
-              id="username"
-              maxLength={24}
-              minLength={3}
-              onChange={(event) => setUsername(event.target.value)}
-              pattern="[A-Za-z0-9_]{3,24}"
-              required
-              spellCheck={false}
-              value={username}
-            />
-            <p className="mt-2 text-sm leading-6 text-[#59636a]">
-              Choose 3–24 letters, numbers, or underscores. Usernames are case-insensitive and
-              must be unique.
-            </p>
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium" htmlFor="display-name">
-              Display name
-            </label>
-            <input
-              autoComplete="name"
-              className="w-full rounded-none border border-[#b9bbb7] bg-white px-4 py-3 text-base focus-visible:border-[#a90000]"
-              id="display-name"
-              maxLength={80}
-              onChange={(event) => setDisplayName(event.target.value)}
-              required
-              value={displayName}
-            />
-          </div>
-          </div>
+            </div>
+            <div className="mt-6">
+              <label className="mb-2 block text-sm font-medium" htmlFor="cover-alt-text">Cover image description</label>
+              <input className="profile-input" id="cover-alt-text" maxLength={250} onChange={(event) => setCoverAltText(event.target.value)} value={coverAltText} />
+              <p className="mt-2 text-sm leading-6 text-[#59636a]">This description is saved with your private cover image.</p>
+            </div>
+          </section>
 
           {collectionEnabled ? (
-            <div>
+            <section aria-labelledby="age-heading" className="profile-form-section">
+              <div className="profile-section-heading">
+                <span aria-hidden="true">02</span>
+                <div><h2 id="age-heading">Age screening</h2><p>Review the age-screening details before continuing</p></div>
+              </div>
               <div className="space-y-5 border-y border-[#d4d4d1] py-7">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#a90000]">Age screening</p>
-                  <h2 className="mt-2 font-serif text-2xl font-medium tracking-[-0.03em] sm:text-3xl">
+                  <h3 className="font-serif text-2xl font-medium tracking-[-0.03em] sm:text-3xl">
                     {savedDateOfBirth ? "Your date of birth is locked." : "Read your date of birth from an ID."}
-                  </h2>
+                  </h3>
                   <p className="mt-3 max-w-2xl text-sm leading-6 text-[#51534f]">
                     Ahoya alpha reads English text on an Aadhaar card, voter ID, or driving licence in this browser. OCR can be wrong and cannot authenticate your ID or prove it belongs to you. Your home address and ID number are not saved.
                     {" "}<Link className="font-medium text-[#a90000] underline underline-offset-2" href="/id-processing">Read the ID processing notice.</Link>
@@ -499,34 +497,14 @@ export function ProfileForm() {
                   </p>
                 )}
               </div>
-            </div>
+            </section>
           ) : null}
 
-          <div>
-            <label className="mb-2 block text-sm font-medium" htmlFor="cover-alt-text">
-              Cover image description
-            </label>
-            <input
-              className="w-full rounded-none border border-[#b9bbb7] bg-white px-4 py-3 text-base focus-visible:border-[#a90000]"
-              id="cover-alt-text"
-              maxLength={250}
-              onChange={(event) => setCoverAltText(event.target.value)}
-              value={coverAltText}
-            />
-            <p className="mt-2 text-sm leading-6 text-[#59636a]">
-              This description is saved with your private cover image.
-            </p>
-          </div>
-
-          <div className="border-t border-[#d4d4d1] pt-7">
+          <section aria-labelledby="contact-heading" className="profile-form-section">
             <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#a90000]">
-                  Private details
-                </p>
-                <h2 className="mt-2 font-serif text-2xl font-medium tracking-[-0.03em] sm:text-3xl">
-                  Contact information
-                </h2>
+              <div className="profile-section-heading mb-0">
+                <span aria-hidden="true">{collectionEnabled ? "03" : "02"}</span>
+                <div><h2 id="contact-heading">Contact information</h2><p>Private details for your account</p></div>
               </div>
               <p className="text-sm text-[#51534f]">
                 {settings?.contact_email_changes_remaining ?? 2} of 2 email changes available
@@ -579,14 +557,17 @@ export function ProfileForm() {
             <p className="mt-2 text-xs leading-5 text-[#686a66]">
               Contact email changes are limited to two in a rolling seven-day period.
             </p>
-          </div>
+          </section>
 
           {collectionEnabled && notice && !savedDateOfBirth ? (
             <p className="text-xs leading-5 text-[#686a66]">Notice: {notice}</p>
           ) : null}
 
-          <div className="space-y-4 border-t border-[#d4d4d1] pt-6">
-            <h2 className="text-sm font-semibold">Before you continue</h2>
+          <section aria-labelledby="consent-heading" className="profile-form-section space-y-4">
+            <div className="profile-section-heading mb-0">
+              <span aria-hidden="true">{collectionEnabled ? "04" : "03"}</span>
+              <div><h2 id="consent-heading">Review and agree</h2><p>Current alpha notices are identified below</p></div>
+            </div>
             <p className="rounded-lg border border-[#e3d4b2] bg-[#fffaf0] p-4 text-sm leading-6 text-[#574625]">
               These are alpha draft notices. Aesthetica’s remaining company and contact details and independent legal review will be added in a future version.
             </p>
@@ -616,7 +597,7 @@ export function ProfileForm() {
             ) : (
               <p className="text-sm text-[#51534f]">You accepted the current Privacy Notice.</p>
             )}
-          </div>
+          </section>
 
           <button
             className="rounded-none bg-[#a90000] px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#850000] disabled:cursor-wait disabled:bg-[#8d9295]"

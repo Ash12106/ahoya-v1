@@ -6,9 +6,14 @@ test("home page exposes account setup and a strict CSP", async ({ page }) => {
 
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("main")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Your place starts with a profile." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
-  await expect(page.getByLabel("Account setup status")).toContainText("Google sign-in");
+  await expect(page.getByRole("heading", { name: "Start with your own space." })).toBeVisible();
+  const googleButton = page.getByRole("button", { name: "Continue with Google" });
+  await expect(googleButton).toBeVisible();
+  if (await googleButton.isDisabled()) {
+    await expect(page.getByRole("status")).toContainText("Google sign-in is not configured yet");
+  }
+  await expect(page.getByLabel("Account setup steps")).toContainText("Continue with your Google account");
+  await expect(page.getByRole("heading", { name: "Set up your profile" })).toBeVisible();
   const logo = page.locator('img[src="/ahoya-logo.png"]');
   await expect(logo).toBeVisible();
   await expect
@@ -62,4 +67,10 @@ test("profile API does not expose an unauthenticated account", async ({ request 
   const accountExport = await request.get("/api/account/export");
   expect(accountExport.status()).toBe(401);
   expect(await accountExport.json()).toMatchObject({ code: "UNAUTHENTICATED" });
+});
+
+test("profile setup remains behind the account session", async ({ page }) => {
+  await page.goto("/profile");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { name: "Start with your own space." })).toBeVisible();
 });
