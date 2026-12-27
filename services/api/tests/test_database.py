@@ -15,6 +15,12 @@ class IndexCollection:
     async def create_indexes(self, indexes: list[object]) -> None:
         self.indexes = indexes
 
+    async def index_information(self) -> dict[str, object]:
+        return {"users_google_subject_unique": {}}
+
+    async def drop_index(self, name: str) -> None:
+        self.dropped = name
+
     async def update_many(self, query: object, update: object) -> None:
         self.updates.append((query, update))
 
@@ -30,6 +36,8 @@ class IndexDatabase:
             "auth_assertion_replays": IndexCollection(),
             "profiles": IndexCollection(),
             "consent_events": IndexCollection(),
+            "email_verification_tokens": IndexCollection(),
+            "password_reset_tokens": IndexCollection(),
         }
 
     def __getitem__(self, name: str) -> IndexCollection:
@@ -53,7 +61,7 @@ async def test_phase1_indexes_cover_unique_accounts_profiles_and_expiry() -> Non
 
     await ensure_phase1_indexes(database)
 
-    assert len(database["users"].indexes) == 1
+    assert len(database["users"].indexes) == 2
     assert len(database["auth_sessions"].indexes) == 3
     assert len(database["auth_assertion_replays"].indexes) == 1
     assert len(database["profiles"].indexes) == 2
