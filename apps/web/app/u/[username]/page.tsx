@@ -11,9 +11,10 @@ export default async function PublicProfilePage({
   params: Promise<{ username: string }>;
 }) {
   await connection();
+  const { username: rawUsername } = await params;
+  const username = rawUsername.toLowerCase();
   const session = process.env.AUTH_SECRET ? await auth() : null;
-  if (!session) redirect("/");
-  const { username } = await params;
+  if (!session) redirect(`/signin?callbackUrl=${encodeURIComponent(`/u/${username}`)}`);
   if (!/^[a-z0-9_]{3,24}$/.test(username)) notFound();
   return (
     <main className="min-h-screen bg-surface text-ink">

@@ -16,9 +16,11 @@ const copy: Record<Mode, { title: string; submit: string }> = {
 export function PasswordAuthForm({
   mode,
   googleConfigured,
+  callbackUrl = "/profile",
 }: {
   mode: Mode;
   googleConfigured: boolean;
+  callbackUrl?: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -33,6 +35,7 @@ export function PasswordAuthForm({
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
     setBusy(true);
+    let accountCreated = false;
     try {
       if (mode === "signup") {
         if (password !== String(form.get("confirm") ?? "")) {
@@ -57,10 +60,15 @@ export function PasswordAuthForm({
           setError(
             response.status === 422
               ? "Check your details and accept the terms and privacy notice."
-              : "Could not create the account. Check your details and try again.",
+              : response.status === 429
+                ? "Too many attempts. Wait a few minutes and try again."
+                : response.status === 503
+                  ? "The service is waking up or unavailable. Wait a minute and try again."
+                  : "Could not create the account. Check your details and try again.",
           );
           return;
         }
+        accountCreated = true;
       }
       if (mode === "forgot") {
         await fetch("/api/auth/password", {
@@ -75,13 +83,21 @@ export function PasswordAuthForm({
       }
       const result = await signIn("password", { email, password, redirect: false });
       if (result?.error) {
-        setError("Email or password is incorrect.");
+        setError(
+          mode === "signup"
+            ? "Account created, but automatic sign-in failed. Sign in with your new password."
+            : "Email or password is incorrect.",
+        );
         return;
       }
-      router.push("/profile");
+      router.push(mode === "signup" ? "/profile" : callbackUrl);
       router.refresh();
     } catch {
-      setError("Something went wrong. Try again.");
+      setError(
+        accountCreated
+          ? "Account created, but automatic sign-in failed. Sign in with your new password."
+          : "Something went wrong. Check your connection and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -101,7 +117,7 @@ export function PasswordAuthForm({
           be recovered by email today.
         </p>
       ) : null}
-      <form className="mt-8 space-y-5" onSubmit={onSubmit}>
+      <form className="mt-8 space-y-5" method="post" onSubmit={onSubmit}>
         {mode === "signup" ? (
           <label className={labelClass}>
             Your name
@@ -110,7 +126,7 @@ export function PasswordAuthForm({
         ) : null}
         <label className={labelClass}>
           Email
-          <input className={inputClass} name="email" type="email" required autoComplete="email" />
+          <input className={inputClass} name="email" type="email" required maxLength={254} autoComplete="email" />
         </label>
         {mode !== "forgot" ? (
           <label className={labelClass}>
@@ -121,6 +137,7 @@ export function PasswordAuthForm({
               type="password"
               required
               minLength={mode === "signup" ? 10 : 1}
+              maxLength={128}
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
             />
             {mode === "signup" ? (
@@ -132,7 +149,7 @@ export function PasswordAuthForm({
           <>
             <label className={labelClass}>
               Confirm password
-              <input className={inputClass} name="confirm" type="password" required autoComplete="new-password" />
+              <input className={inputClass} name="confirm" type="password" required maxLength={128} autoComplete="new-password" />
             </label>
             <label className="flex items-start gap-3 text-sm">
               <input className="mt-1" name="terms" type="checkbox" required />
@@ -163,7 +180,7 @@ export function PasswordAuthForm({
       {googleConfigured && mode !== "forgot" ? (
         <button
           className="mt-4 w-full rounded-full border border-line-cool-strong px-6 py-3 text-sm font-semibold transition hover:border-brand hover:text-brand"
-          onClick={() => signIn("google", { redirectTo: "/profile" })}
+          onClick={() => signIn("google", { redirectTo: mode === "signup" ? "/profile" : callbackUrl })}
           type="button"
         >
           Continue with Google

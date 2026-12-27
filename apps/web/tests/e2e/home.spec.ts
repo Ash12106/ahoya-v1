@@ -80,3 +80,44 @@ test("sign-up and sign-in pages expose email password forms", async ({ page }) =
   await page.goto("/forgot-password");
   await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
 });
+
+test("protected pages send signed-out members to sign-in with a callback", async ({ page }) => {
+  await page.goto("/feed");
+  await expect(page).toHaveURL(/\/signin\?callbackUrl=\/feed$/);
+  await expect(page.getByRole("heading", { name: "Sign in to Ahoya" })).toBeVisible();
+
+  await page.goto("/u/Some_User");
+  await expect(page).toHaveURL(/\/signin\?callbackUrl=%2Fu%2Fsome_user$/);
+});
+
+test("auth pages fit a 320px viewport without axe violations", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  for (const path of ["/signup", "/signin", "/forgot-password"]) {
+    await page.goto(path);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBeLessThanOrEqual(320);
+    const accessibility = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(accessibility.violations).toEqual([]);
+  }
+});
+
+test("sign-in callback cannot leave the site and forms never submit by GET", async ({ page }) => {
+  for (const callback of [
+    "//evil.example",
+    "/%09/evil.example",
+    "/%0A/evil.example",
+    "/%0D/evil.example",
+    "https://evil.example",
+    "/\\evil.example",
+  ]) {
+    await page.goto(`/signin?callbackUrl=${encodeURIComponent(callback)}`);
+    await expect(page.getByRole("heading", { name: "Sign in to Ahoya" })).toBeVisible();
+    expect(new URL(page.url()).hostname).toBe("127.0.0.1");
+  }
+  await page.goto("/signup");
+  await expect(page.locator("form")).toHaveAttribute("method", "post");
+  await page.goto("/signin");
+  await expect(page.locator("form")).toHaveAttribute("method", "post");
+});

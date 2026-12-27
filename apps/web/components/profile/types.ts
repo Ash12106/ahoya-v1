@@ -12,6 +12,7 @@ export type Profile = {
 
 export type ProfileResponse = {
   profile: Profile | null;
+  pending_display_name?: string | null;
   contact_email_changes_remaining: number;
   date_of_birth_collection_enabled: boolean;
   minimum_age_years: number;

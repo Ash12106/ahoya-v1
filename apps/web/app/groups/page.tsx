@@ -8,7 +8,7 @@ import { GroupsClient } from "@/components/groups-client";
 export default async function GroupsPage() {
   await connection();
   const session = process.env.AUTH_SECRET ? await auth() : null;
-  if (!session) redirect("/");
+  if (!session) redirect("/signin?callbackUrl=/groups");
   return (
     <main className="min-h-screen bg-surface text-ink">
       <AppNav />

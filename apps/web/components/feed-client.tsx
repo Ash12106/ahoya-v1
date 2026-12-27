@@ -14,17 +14,30 @@ export function FeedClient() {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
 
   const load = useCallback(async () => {
-    const response = await fetch("/api/posts", { cache: "no-store" });
+    let response: Response;
+    try {
+      response = await fetch("/api/posts", { cache: "no-store" });
+    } catch {
+      setError("Feed could not load. Check your connection and try again.");
+      setPosts([]);
+      return;
+    }
     if (!response.ok) {
       setError("Feed could not load. Try again.");
       setPosts([]);
       return;
     }
-    const data = (await response.json()) as { posts: Post[] };
-    setPosts(data.posts);
+    try {
+      const data = (await response.json()) as { posts: Post[] };
+      setPosts(data.posts);
+    } catch {
+      setError("Feed could not load. Try again.");
+      setPosts([]);
+    }
   }, []);
 
   useEffect(() => {
@@ -32,13 +45,25 @@ export function FeedClient() {
   }, [load]);
 
   async function report(postId: string) {
-    const response = await fetch("/api/reports", {
+    let response: Response;
+    try {
+      response = await fetch("/api/reports", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target_type: "post", target_id: postId, reason: "other" }),
-    });
-    setError(response.ok ? null : "Report could not be sent. Try again.");
-    if (response.ok) setError("Report sent to moderators.");
+        body: JSON.stringify({ target_type: "post", target_id: postId, reason: "other" }),
+      });
+    } catch {
+      setNotice(null);
+      setError("Report could not be sent. Check your connection and try again.");
+      return;
+    }
+    if (response.ok) {
+      setError(null);
+      setNotice("Report sent to moderators.");
+    } else {
+      setNotice(null);
+      setError("Report could not be sent. Try again.");
+    }
   }
 
   async function block(username: string) {
@@ -109,6 +134,11 @@ export function FeedClient() {
         {error ? (
           <p role="alert" className="mt-3 text-sm text-danger">
             {error}
+          </p>
+        ) : null}
+        {notice ? (
+          <p role="status" className="mt-3 text-sm text-success">
+            {notice}
           </p>
         ) : null}
       </div>

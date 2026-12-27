@@ -143,7 +143,7 @@ export async function callPasswordApi(
     },
     body: JSON.stringify(body),
     cache: "no-store",
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(30000),
   });
   const data: unknown = await response.json().catch(() => null);
   return {

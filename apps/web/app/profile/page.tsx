@@ -11,7 +11,7 @@ import { ProfileForm } from "@/components/profile-form";
 export default async function ProfilePage() {
   await connection();
   const session = process.env.AUTH_SECRET ? await auth() : null;
-  if (!session) redirect("/");
+  if (!session) redirect("/signin?callbackUrl=/profile");
 
   return (
     <main className="flex min-h-screen flex-col bg-line-soft text-ink-strong">

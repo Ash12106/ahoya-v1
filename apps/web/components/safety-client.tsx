@@ -21,20 +21,49 @@ export function SafetyClient() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const blockResponse = await fetch("/api/blocks", { cache: "no-store" });
+    let blockResponse: Response;
+    try {
+      blockResponse = await fetch("/api/blocks", { cache: "no-store" });
+    } catch {
+      setBlocks([]);
+      setReports(null);
+      setError("Safety settings could not load. Check your connection and try again.");
+      return;
+    }
     if (blockResponse.ok) {
-      const data = (await blockResponse.json()) as { blocks: Block[] };
-      setBlocks(data.blocks);
+      try {
+        const data = (await blockResponse.json()) as { blocks: Block[] };
+        setBlocks(data.blocks);
+      } catch {
+        setBlocks([]);
+        setError("Blocked members could not load. Try again.");
+      }
     } else {
       setBlocks([]);
       setError("Blocked members could not load. Try again.");
     }
-    const reportResponse = await fetch("/api/moderation/reports", { cache: "no-store" });
+    let reportResponse: Response;
+    try {
+      reportResponse = await fetch("/api/moderation/reports", { cache: "no-store" });
+    } catch {
+      setReports(null);
+      setError("Moderator queue could not load. Check your connection and try again.");
+      return;
+    }
     if (reportResponse.ok) {
-      const data = (await reportResponse.json()) as { reports: Report[] };
-      setReports(data.reports);
+      try {
+        const data = (await reportResponse.json()) as { reports: Report[] };
+        setReports(data.reports);
+      } catch {
+        setReports(null);
+        setError("Moderator queue could not load. Try again.");
+      }
     } else {
       setReports(null);
+      // 403 is the normal non-moderator response; anything else is a failure.
+      if (reportResponse.status !== 403) {
+        setError("Moderator queue could not load. Try again.");
+      }
     }
   }, []);
 

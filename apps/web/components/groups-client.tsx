@@ -37,9 +37,14 @@ export function GroupsClient() {
   const openRequest = useRef(0);
 
   const load = useCallback(async (offset = 0) => {
-    const data = await readJson<{ groups: Group[] }>(
-      await fetch(`/api/groups?limit=20&offset=${offset}`, { cache: "no-store" }),
-    );
+    let data: { groups: Group[] } | null;
+    try {
+      data = await readJson<{ groups: Group[] }>(
+        await fetch(`/api/groups?limit=20&offset=${offset}`, { cache: "no-store" }),
+      );
+    } catch {
+      data = null;
+    }
     if (!data) {
       setError("Groups could not load. Try again.");
       if (offset === 0) setGroups([]);
@@ -138,11 +143,16 @@ export function GroupsClient() {
     const ticket = ++openRequest.current;
     setOpenId(group.id);
     if (offset === 0) setDraft("");
-    const data = await readJson<{ posts: Post[] }>(
-      await fetch(`/api/groups/${group.id}/posts?limit=20&offset=${offset}`, {
-        cache: "no-store",
-      }),
-    );
+    let data: { posts: Post[] } | null;
+    try {
+      data = await readJson<{ posts: Post[] }>(
+        await fetch(`/api/groups/${group.id}/posts?limit=20&offset=${offset}`, {
+          cache: "no-store",
+        }),
+      );
+    } catch {
+      data = null;
+    }
     if (ticket !== openRequest.current) return;
     if (!data) {
       setError("Group posts could not load.");
