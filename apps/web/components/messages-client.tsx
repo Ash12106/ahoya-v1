@@ -25,36 +25,43 @@ export function MessagesClient() {
   const [draft, setDraft] = useState("");
   const openRequest = useRef(0);
 
-  const load = useCallback(async () => {
-    const response = await fetch("/api/conversations", { cache: "no-store" });
+  const load = useCallback(async (offset = 0) => {
+    const response = await fetch(`/api/conversations?limit=20&offset=${offset}`, {
+      cache: "no-store",
+    });
     if (!response.ok) {
       setError("Conversations could not load. Try again.");
-      setConversations([]);
+      if (offset === 0) setConversations([]);
       return;
     }
     const data = (await response.json()) as { conversations: Conversation[] };
-    setConversations(data.conversations);
+    setConversations((current) =>
+      offset === 0 || !current ? data.conversations : [...current, ...data.conversations],
+    );
   }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  async function open(conversation: Conversation) {
+  async function open(conversation: Conversation, offset = 0) {
     const ticket = ++openRequest.current;
     setOpenId(conversation.id);
-    setDraft("");
-    const response = await fetch(`/api/conversations/${conversation.id}/messages`, {
-      cache: "no-store",
-    });
+    if (offset === 0) setDraft("");
+    const response = await fetch(
+      `/api/conversations/${conversation.id}/messages?limit=50&offset=${offset}`,
+      { cache: "no-store" },
+    );
     if (ticket !== openRequest.current) return;
     if (!response.ok) {
       setError("Messages could not load.");
-      setMessages([]);
+      if (offset === 0) setMessages([]);
       return;
     }
     const data = (await response.json()) as { messages: Message[] };
-    if (ticket === openRequest.current) setMessages(data.messages);
+    if (ticket === openRequest.current) {
+      setMessages((current) => (offset === 0 ? data.messages : [...data.messages, ...current]));
+    }
   }
 
   async function start() {
@@ -181,6 +188,15 @@ export function MessagesClient() {
               </button>
               {openId === conversation.id ? (
                 <div className="mt-4 border-t border-line-cool pt-4">
+                  {messages.length >= 50 ? (
+                    <button
+                      type="button"
+                      onClick={() => void open(conversation, messages.length)}
+                      className="mb-3 text-sm font-semibold text-brand hover:underline"
+                    >
+                      Load older messages
+                    </button>
+                  ) : null}
                   {messages.length === 0 ? (
                     <p className="text-sm text-muted-soft">No messages yet. Say hello.</p>
                   ) : (
@@ -228,6 +244,15 @@ export function MessagesClient() {
           ))}
         </ul>
       )}
+      {conversations !== null && conversations.length >= 20 ? (
+        <button
+          type="button"
+          onClick={() => void load(conversations.length)}
+          className="mt-6 text-sm font-semibold text-brand hover:underline"
+        >
+          Load more conversations
+        </button>
+      ) : null}
     </div>
   );
 }

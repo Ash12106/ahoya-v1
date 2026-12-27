@@ -24,7 +24,13 @@ export async function GET(
 ): Promise<NextResponse> {
   const id = await conversationId(context);
   if (!id) return notFound();
-  return forwardJson(request, `/v1/conversations/${id}/messages`, "GET");
+  const limit = request.nextUrl.searchParams.get("limit");
+  const offset = request.nextUrl.searchParams.get("offset");
+  const query = new URLSearchParams();
+  if (limit && /^\d{1,2}$/.test(limit)) query.set("limit", limit);
+  if (offset && /^\d{1,4}$/.test(offset)) query.set("offset", offset);
+  const suffix = query.size ? `?${query.toString()}` : "";
+  return forwardJson(request, `/v1/conversations/${id}/messages${suffix}`, "GET");
 }
 
 export async function POST(
