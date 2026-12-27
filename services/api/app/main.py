@@ -19,6 +19,7 @@ from app.consents.routes import router as consents_router
 from app.database import (
     ensure_foundation_indexes,
     ensure_phase1_indexes,
+    ensure_post_indexes,
     supports_phase1_transactions,
 )
 from app.errors import http_error_handler, unexpected_error_handler, validation_error_handler
@@ -27,7 +28,9 @@ from app.krawl.middleware import KrawlMiddleware
 from app.krawl.service import KrawlService
 from app.logging_config import configure_logging
 from app.middleware import RequestIdMiddleware, SecurityHeadersMiddleware
+from app.posts.routes import router as posts_router
 from app.profiles.media import router as profile_media_router
+from app.profiles.routes import public_router as public_profiles_router
 from app.profiles.routes import router as profiles_router
 
 logger = logging.getLogger("ahoya.startup")
@@ -74,6 +77,7 @@ def create_app(
                     )
                     if app.state.phase1_writes_ready:
                         await ensure_phase1_indexes(database)
+                        await ensure_post_indexes(database)
             except PyMongoError as exc:
                 app.state.phase1_writes_ready = False
                 logger.error(
@@ -114,6 +118,8 @@ def create_app(
     app.include_router(account_router)
     app.include_router(consents_router)
     app.include_router(profiles_router)
+    app.include_router(public_profiles_router)
+    app.include_router(posts_router)
     app.include_router(profile_media_router)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_error_handler)
