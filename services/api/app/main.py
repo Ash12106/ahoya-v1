@@ -71,30 +71,52 @@ def create_app(
         app.state.settings = resolved_settings
         app.state.krawl = KrawlService(database, resolved_settings)
         app.state.phase1_writes_ready = False
+        app.state.startup_stage = "ping"
         try:
             try:
                 await client.admin.command({"ping": 1})
                 if initialize_indexes:
+                    app.state.startup_stage = "transactions"
                     app.state.phase1_writes_ready = await supports_phase1_transactions(
                         client,
                         database,
                     )
+                    app.state.startup_stage = "foundation_indexes"
                     await ensure_foundation_indexes(
                         database,
                         resolved_settings.security_event_retention_days,
                     )
                     if app.state.phase1_writes_ready:
+                        app.state.startup_stage = "phase1_indexes"
                         await ensure_phase1_indexes(database)
-                        await ensure_post_indexes(database)
-                        await ensure_group_indexes(database)
-                        await ensure_message_indexes(database)
-                        await ensure_moderation_indexes(database)
-                        await ensure_story_indexes(database)
+                        # Later index groups only affect query speed and
+                        # dedupe; a failure there must not disable sign-up.
+                        for stage, ensure in (
+                            ("post_indexes", ensure_post_indexes),
+                            ("group_indexes", ensure_group_indexes),
+                            ("message_indexes", ensure_message_indexes),
+                            ("moderation_indexes", ensure_moderation_indexes),
+                            ("story_indexes", ensure_story_indexes),
+                        ):
+                            app.state.startup_stage = stage
+                            try:
+                                await ensure(database)
+                            except PyMongoError as exc:
+                                logger.error(
+                                    "database_index_group_failed",
+                                    extra={
+                                        "stage": stage,
+                                        "error_type": type(exc).__name__,
+                                        "error_code": getattr(exc, "code", None),
+                                    },
+                                )
+                        app.state.startup_stage = "ready"
             except PyMongoError as exc:
                 app.state.phase1_writes_ready = False
                 logger.error(
                     "database_startup_check_failed",
                     extra={
+                        "stage": app.state.startup_stage,
                         "error_type": type(exc).__name__,
                         "error_code": getattr(exc, "code", None),
                     },
