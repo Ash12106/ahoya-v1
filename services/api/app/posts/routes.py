@@ -107,14 +107,18 @@ async def list_posts(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> dict[str, Any]:
-    del user
     database = request.app.state.database
+    from app.moderation.routes import blocked_user_ids
+
+    hidden = await blocked_user_ids(database, user.user_id)
     try:
         cursor = database["posts"].find(
             {"group_id": None}, projection={"author_user_id": 1, "body": 1, "created_at": 1}
         )
         documents = []
         async for document in cursor.sort("created_at", -1):
+            if document.get("author_user_id") in hidden:
+                continue
             documents.append(document)
             if len(documents) >= limit:
                 break

@@ -31,6 +31,29 @@ export function FeedClient() {
     void load();
   }, [load]);
 
+  async function report(postId: string) {
+    const response = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target_type: "post", target_id: postId, reason: "other" }),
+    });
+    setError(response.ok ? null : "Report could not be sent. Try again.");
+    if (response.ok) setError("Report sent to moderators.");
+  }
+
+  async function block(username: string) {
+    const response = await fetch("/api/blocks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username }),
+    });
+    if (!response.ok) {
+      setError("Block failed. Try again.");
+      return;
+    }
+    await load();
+  }
+
   async function submit() {
     const body = draft.trim();
     if (!body || posting) return;
@@ -113,6 +136,20 @@ export function FeedClient() {
                 ) : null}
               </p>
               <p className="mt-2 whitespace-pre-wrap text-base leading-7 text-ink">{post.body}</p>
+              <div className="mt-3 flex gap-3 text-xs font-medium text-muted-soft">
+                <button type="button" onClick={() => void report(post.id)} className="hover:text-brand">
+                  Report
+                </button>
+                {post.author.username ? (
+                  <button
+                    type="button"
+                    onClick={() => void block(post.author.username as string)}
+                    className="hover:text-brand"
+                  >
+                    Block author
+                  </button>
+                ) : null}
+              </div>
               {post.created_at ? (
                 <time className="mt-3 block text-xs text-muted-soft" dateTime={post.created_at}>
                   {new Date(post.created_at).toLocaleString()}
