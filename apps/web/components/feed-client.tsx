@@ -1,0 +1,127 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
+type Post = {
+  id: string;
+  body: string;
+  created_at: string | null;
+  author: { username: string | null; display_name: string | null };
+};
+
+export function FeedClient() {
+  const [posts, setPosts] = useState<Post[] | null>(null);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [posting, setPosting] = useState(false);
+
+  const load = useCallback(async () => {
+    const response = await fetch("/api/posts", { cache: "no-store" });
+    if (!response.ok) {
+      setError("Feed could not load. Try again.");
+      setPosts([]);
+      return;
+    }
+    const data = (await response.json()) as { posts: Post[] };
+    setPosts(data.posts);
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function submit() {
+    const body = draft.trim();
+    if (!body || posting) return;
+    setPosting(true);
+    setError(null);
+    const response = await fetch("/api/posts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body }),
+    });
+    setPosting(false);
+    if (!response.ok) {
+      setError(
+        response.status === 422
+          ? "Posts cannot include email addresses or phone numbers."
+          : response.status === 403
+            ? "Finish your profile before posting."
+            : "Post could not be published. Try again.",
+      );
+      return;
+    }
+    setDraft("");
+    await load();
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-8">
+      <h1 className="text-3xl font-semibold tracking-tight text-ink">Feed</h1>
+      <div className="mt-6 rounded-2xl border border-line-cool bg-white p-4">
+        <label className="text-sm font-medium text-ink" htmlFor="post-body">
+          Share something with the community
+        </label>
+        <textarea
+          id="post-body"
+          className="mt-2 w-full resize-y rounded-xl border border-line-cool p-3 text-base text-ink"
+          rows={3}
+          maxLength={500}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="What is happening in your community?"
+        />
+        <div className="mt-3 flex items-center justify-between">
+          <span className="text-xs text-muted-soft">{draft.length}/500</span>
+          <button
+            type="button"
+            onClick={() => void submit()}
+            disabled={posting || draft.trim().length === 0}
+            className="rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-50"
+          >
+            {posting ? "Posting..." : "Post"}
+          </button>
+        </div>
+        {error ? (
+          <p role="alert" className="mt-3 text-sm text-danger">
+            {error}
+          </p>
+        ) : null}
+      </div>
+
+      {posts === null ? (
+        <p className="mt-8 text-sm text-muted-soft">Loading posts...</p>
+      ) : posts.length === 0 ? (
+        <p className="mt-8 rounded-2xl border border-dashed border-line-cool p-6 text-center text-sm text-muted-soft">
+          No posts yet. Yours can be the first.
+        </p>
+      ) : (
+        <ul className="mt-8 space-y-4">
+          {posts.map((post) => (
+            <li key={post.id} className="rounded-2xl border border-line-cool bg-white p-5">
+              <p className="text-sm font-semibold text-ink">
+                {post.author.username ? (
+                  <Link className="hover:text-brand" href={`/u/${post.author.username}`}>
+                    {post.author.display_name ?? post.author.username}
+                  </Link>
+                ) : (
+                  "Ahoya member"
+                )}
+                {post.author.username ? (
+                  <span className="ml-2 font-normal text-muted-soft">@{post.author.username}</span>
+                ) : null}
+              </p>
+              <p className="mt-2 whitespace-pre-wrap text-base leading-7 text-ink">{post.body}</p>
+              {post.created_at ? (
+                <time className="mt-3 block text-xs text-muted-soft" dateTime={post.created_at}>
+                  {new Date(post.created_at).toLocaleString()}
+                </time>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

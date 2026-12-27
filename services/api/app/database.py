@@ -137,3 +137,16 @@ async def ensure_phase1_indexes(database: AsyncDatabase[dict[str, object]]) -> N
             ),
         ]
     )
+
+
+async def ensure_post_indexes(database: AsyncDatabase[dict[str, object]]) -> None:
+    """Create feed indexes: newest first, and per-author history."""
+    await database["posts"].create_indexes(
+        [
+            IndexModel([("created_at", DESCENDING)], name="posts_created_desc"),
+            IndexModel(
+                [("author_user_id", ASCENDING), ("created_at", DESCENDING)],
+                name="posts_author_created",
+            ),
+        ]
+    )

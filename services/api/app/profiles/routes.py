@@ -550,3 +550,45 @@ async def update_profile(
             contact_email_history, now
         ),
     }
+
+
+public_router = APIRouter(prefix="/v1/profiles", tags=["profiles"])
+
+
+@public_router.get("/{username}")
+async def get_public_profile(
+    username: str,
+    request: Request,
+    response: Response,
+    user: Annotated[AuthenticatedUser, Depends(require_user)],
+) -> dict[str, Any]:
+    """Return only public fields for a profile; never contact or birth data."""
+    del user
+    normalized = username.strip().lower()
+    if not re.fullmatch(r"[a-z0-9_]{3,24}", normalized):
+        raise HTTPException(status_code=404, detail="profile_not_found")
+    profile = await request.app.state.database["profiles"].find_one(
+        {"username": normalized},
+        projection={
+            "username": 1,
+            "display_name": 1,
+            "cover_alt_text": 1,
+            "avatar_media": 1,
+            "cover_media": 1,
+            "created_at": 1,
+        },
+    )
+    if profile is None:
+        raise HTTPException(status_code=404, detail="profile_not_found")
+    created_at = profile.get("created_at")
+    response.headers["Cache-Control"] = "private, no-store"
+    return {
+        "profile": {
+            "username": profile.get("username"),
+            "display_name": profile.get("display_name"),
+            "cover_alt_text": profile.get("cover_alt_text", ""),
+            "avatar_media_present": isinstance(profile.get("avatar_media"), dict),
+            "cover_media_present": isinstance(profile.get("cover_media"), dict),
+            "member_since": created_at.isoformat() if isinstance(created_at, datetime) else None,
+        }
+    }
