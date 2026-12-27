@@ -14,7 +14,6 @@ export function PrivacyRights() {
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dob, setDob] = useState("");
-  const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -37,19 +36,18 @@ export function PrivacyRights() {
   }
 
   async function requestCorrection() {
-    if (busy || !dob || reason.trim().length < 3) return;
+    if (busy || !dob) return;
     setBusy(true);
     setError(null);
     try {
       const response = await fetch("/api/account/dob-correction", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requested_date_of_birth: dob, reason: reason.trim() }),
+        body: JSON.stringify({ requested_date_of_birth: dob }),
       });
       if (!response.ok) throw new Error("correction failed");
       setStatus("Date of birth correction requested. It stays pending until verified.");
       setDob("");
-      setReason("");
     } catch {
       setError("Correction request could not be sent. Try again.");
     } finally {
@@ -103,6 +101,7 @@ export function PrivacyRights() {
       ) : null}
 
       <h3 className="mt-6 text-sm font-semibold text-ink">Withdraw consent</h3>
+      <p className="mt-1 text-sm text-muted-soft">Withdrawing date of birth storage or ID screening erases your stored date of birth.</p>
       <div className="mt-3 flex flex-wrap gap-3">
         {purposes.map((purpose) => (
           <button
@@ -132,20 +131,10 @@ export function PrivacyRights() {
             onChange={(event) => setDob(event.target.value)}
           />
         </label>
-        <label className="text-sm text-ink">
-          Reason
-          <input
-            className="mt-1 w-full rounded-xl border border-line-cool p-3 text-base text-ink"
-            maxLength={500}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            placeholder="What was read wrong?"
-          />
-        </label>
       </div>
       <button
         type="button"
-        disabled={busy || !dob || reason.trim().length < 3}
+        disabled={busy || !dob}
         onClick={() => void requestCorrection()}
         className="mt-3 rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-50"
       >
@@ -154,8 +143,9 @@ export function PrivacyRights() {
 
       <h3 className="mt-8 text-sm font-semibold text-danger">Delete account</h3>
       <p className="mt-1 text-sm text-muted-soft">
-        This permanently deletes your profile, posts, groups you own, conversations and consent
-        records. Type your username to confirm.
+        This permanently deletes your profile, profile photos, posts, groups you own (including
+        other members' posts in them), conversations you took part in, and consent records.
+        Type your username to confirm, or DELETE if you have no profile yet.
       </p>
       <div className="mt-3 flex gap-3">
         <input
@@ -164,7 +154,7 @@ export function PrivacyRights() {
           maxLength={64}
           value={confirm}
           onChange={(event) => setConfirm(event.target.value)}
-          placeholder="your username"
+          placeholder="your username or DELETE"
         />
         <button
           type="button"

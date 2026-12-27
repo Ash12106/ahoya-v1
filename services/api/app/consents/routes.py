@@ -108,7 +108,8 @@ async def withdraw_consent(
 ) -> dict[str, bool]:
     """Withdraw a purpose consent. Idempotent; history is kept with withdrawn_at."""
     try:
-        await request.app.state.database["consent_events"].update_many(
+        database = request.app.state.database
+        await database["consent_events"].update_many(
             {
                 "user_id": user.user_id,
                 "purpose": payload.purpose,
@@ -116,6 +117,14 @@ async def withdraw_consent(
             },
             {"$set": {"withdrawn_at": datetime.now(UTC)}},
         )
+        if payload.purpose in {"self_declared_date_of_birth", "id_assisted_age_screening"}:
+            # Withdrawal has a real effect: stored DOB and pending correction
+            # requests are erased, not merely flagged.
+            await database["profiles"].update_one(
+                {"user_id": user.user_id},
+                {"$unset": {"dob_key_id": "", "dob_nonce": "", "dob_ciphertext": ""}},
+            )
+            await database["dob_correction_requests"].delete_many({"user_id": user.user_id})
     except PyMongoError as exc:
         raise HTTPException(status_code=503) from exc
     response.headers["Cache-Control"] = "private, no-store"

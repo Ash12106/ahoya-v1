@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pymongo.errors import PyMongoError
 
 from app.auth.dependencies import AuthenticatedUser, require_user
-from app.auth.security import decrypt_date_of_birth, decrypt_profile_contact
+from app.auth.security import decrypt_date_of_birth, decrypt_profile_contact, encrypt_date_of_birth
 from app.config import Settings
 from app.profiles.media import delete_profile_media_objects
 from app.rate_limit import enforce_shared_rate_limit
@@ -184,11 +184,20 @@ async def export_account_data(
     )
 
 
+def _requested_dob(document: dict[str, Any], user_id: str, request: Request) -> str | None:
+    encrypted = document.get("requested_dob_encrypted")
+    if not isinstance(encrypted, dict):
+        return None
+    try:
+        return decrypt_date_of_birth(encrypted, user_id, request.app.state.settings).isoformat()
+    except ValueError:
+        return None
+
+
 class DobCorrectionInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     requested_date_of_birth: date
-    reason: str = Field(min_length=3, max_length=500)
 
 
 class AccountDeleteInput(BaseModel):
@@ -220,15 +229,21 @@ async def request_dob_correction(
     )
     from uuid import uuid4
 
-    document: dict[str, Any] = {
-        "_id": uuid4().hex,
-        "user_id": user.user_id,
-        "requested_date_of_birth": payload.requested_date_of_birth.isoformat(),
-        "reason": payload.reason,
-        "status": "pending",
-        "created_at": datetime.now(UTC),
-    }
     try:
+        pending = await database["dob_correction_requests"].find_one(
+            {"user_id": user.user_id, "status": "pending"}
+        )
+        if pending is not None:
+            raise HTTPException(status_code=409)
+        document: dict[str, Any] = {
+            "_id": uuid4().hex,
+            "user_id": user.user_id,
+            "requested_dob_encrypted": encrypt_date_of_birth(
+                payload.requested_date_of_birth, user.user_id, request.app.state.settings
+            ),
+            "status": "pending",
+            "created_at": datetime.now(UTC),
+        }
         await database["dob_correction_requests"].insert_one(document)
     except PyMongoError as exc:
         raise HTTPException(status_code=503) from exc
@@ -236,7 +251,7 @@ async def request_dob_correction(
     return {
         "request": {
             "id": document["_id"],
-            "requested_date_of_birth": document["requested_date_of_birth"],
+            "requested_date_of_birth": payload.requested_date_of_birth.isoformat(),
             "status": "pending",
             "created_at": document["created_at"].isoformat(),
         }
@@ -258,7 +273,7 @@ async def list_dob_corrections(
             requests.append(
                 {
                     "id": document.get("_id"),
-                    "requested_date_of_birth": document.get("requested_date_of_birth"),
+                    "requested_date_of_birth": _requested_dob(document, user.user_id, request),
                     "status": document.get("status"),
                     "created_at": created_at.isoformat()
                     if isinstance(created_at, datetime)
