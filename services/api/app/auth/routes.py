@@ -367,6 +367,7 @@ async def register_password_account(
     except Exception as exc:
         request.app.state.last_store_error_code = getattr(exc, "code", None)
         request.app.state.last_store_error_type = type(exc).__name__
+        request.app.state.last_store_error_message = str(exc)[:120]
         logger.exception("password_register_unexpected_failed")
         raise HTTPException(status_code=503) from exc
     request.app.state.last_register_stage = "created"
