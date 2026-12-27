@@ -343,6 +343,7 @@ async def delete_account(
             ("blocks", {"blocker_user_id": user.user_id}),
             ("blocks", {"blocked_user_id": user.user_id}),
             ("reports", {"reporter_user_id": user.user_id}),
+            ("stories", {"author_user_id": user.user_id}),
             ("posts", {"author_user_id": user.user_id}),
             ("consent_events", {"user_id": user.user_id}),
             ("dob_correction_requests", {"user_id": user.user_id}),

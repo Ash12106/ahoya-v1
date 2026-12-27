@@ -23,6 +23,7 @@ from app.database import (
     ensure_moderation_indexes,
     ensure_phase1_indexes,
     ensure_post_indexes,
+    ensure_story_indexes,
     supports_phase1_transactions,
 )
 from app.errors import http_error_handler, unexpected_error_handler, validation_error_handler
@@ -38,6 +39,7 @@ from app.posts.routes import router as posts_router
 from app.profiles.media import router as profile_media_router
 from app.profiles.routes import public_router as public_profiles_router
 from app.profiles.routes import router as profiles_router
+from app.stories.routes import router as stories_router
 
 logger = logging.getLogger("ahoya.startup")
 MongoClientFactory = Callable[[str], AsyncMongoClient[dict[str, object]]]
@@ -87,6 +89,7 @@ def create_app(
                         await ensure_group_indexes(database)
                         await ensure_message_indexes(database)
                         await ensure_moderation_indexes(database)
+                        await ensure_story_indexes(database)
             except PyMongoError as exc:
                 app.state.phase1_writes_ready = False
                 logger.error(
@@ -132,6 +135,7 @@ def create_app(
     app.include_router(groups_router)
     app.include_router(messages_router)
     app.include_router(moderation_router)
+    app.include_router(stories_router)
     app.include_router(profile_media_router)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_error_handler)
