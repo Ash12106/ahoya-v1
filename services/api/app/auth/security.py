@@ -194,9 +194,11 @@ def _pii_keys(settings: Settings) -> dict[str, bytes]:
                 decoded = base64.urlsafe_b64decode(padded.encode("ascii"))
         except ValueError as exc:
             raise ValueError("PII encryption configuration is invalid") from exc
-        if len(decoded) != 32:
+        if len(decoded) < 16:
             raise ValueError("PII encryption configuration is invalid")
-        keys[key_id] = decoded
+        # Accept key material in common encodings and lengths; derive the
+        # AES-256 key deterministically when it is not already 32 bytes.
+        keys[key_id] = decoded if len(decoded) == 32 else hashlib.sha256(decoded).digest()
     return keys
 
 
