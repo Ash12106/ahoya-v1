@@ -364,6 +364,11 @@ async def register_password_account(
             extra={"error_type": type(exc).__name__, "error_code": getattr(exc, "code", None)},
         )
         raise HTTPException(status_code=503) from exc
+    except Exception as exc:
+        request.app.state.last_store_error_code = getattr(exc, "code", None)
+        request.app.state.last_store_error_type = type(exc).__name__
+        logger.exception("password_register_unexpected_failed")
+        raise HTTPException(status_code=503) from exc
     request.app.state.last_register_stage = "created"
     response.headers["Cache-Control"] = "private, no-store"
     return {"created": True, "email_verification": "pending_mail_not_configured"}
