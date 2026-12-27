@@ -273,6 +273,16 @@ export function ProfileForm() {
         {status}
       </p>
 
+      {status === "Your profile was saved." ? (
+        <p
+          aria-live="polite"
+          className="mb-6 rounded-lg border border-[#b8d6bd] bg-[#f1f8f2] p-4 text-sm font-medium text-[#245b30]"
+          role="status"
+        >
+          Your profile was saved. Your changes are now stored.
+        </p>
+      ) : null}
+
       {!settings && !error ? (
         <p className="text-sm text-[#59636a]">Loading profile settings…</p>
       ) : null}
