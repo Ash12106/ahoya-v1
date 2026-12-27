@@ -95,6 +95,7 @@ services:
       - ./apps/web/app:/app/app:ro
       - ./apps/web/auth.ts:/app/auth.ts:ro
       - ./apps/web/components:/app/components:ro
+      - ./apps/web/lib:/app/lib:ro
       - ./apps/web/public:/app/public:ro
       - ./docs/legal/drafts:/app/legal-content:ro
       - ./apps/web/proxy.ts:/app/proxy.ts:ro

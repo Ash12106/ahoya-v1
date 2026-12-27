@@ -169,6 +169,21 @@ async def test_real_database_login_profile_encryption_replay_and_logout() -> Non
             assert empty_profile.json()["profile"] is None
             assert empty_profile.json()["date_of_birth_collection_enabled"] is True
 
+            for purpose, notice_version in (
+                ("terms_of_service", "terms-alpha-v1"),
+                ("privacy_notice", "privacy-alpha-v1"),
+            ):
+                consent = web.post(
+                    "/v1/consents",
+                    headers=auth_headers,
+                    json={
+                        "purpose": purpose,
+                        "notice_version": notice_version,
+                        "consented": True,
+                    },
+                )
+                assert consent.status_code == 201
+
             missing_birth_date = web.patch(
                 "/v1/profiles/me",
                 headers=auth_headers,
@@ -190,6 +205,7 @@ async def test_real_database_login_profile_encryption_replay_and_logout() -> Non
                     "username": "test_person",
                     "display_name": "Test Person",
                     "date_of_birth": "2000-01-02",
+                    "date_of_birth_source": "on_device_ocr",
                     "cover_alt_text": "",
                 },
             )
@@ -202,7 +218,7 @@ async def test_real_database_login_profile_encryption_replay_and_logout() -> Non
                 "/v1/consents",
                 headers=auth_headers,
                 json={
-                    "purpose": "self_declared_date_of_birth",
+                    "purpose": "id_assisted_age_screening",
                     "notice_version": "test-notice-v1",
                     "consented": True,
                 },
@@ -215,6 +231,7 @@ async def test_real_database_login_profile_encryption_replay_and_logout() -> Non
                     "username": "test_person",
                     "display_name": "Test Person",
                     "date_of_birth": "2000-01-02",
+                    "date_of_birth_source": "on_device_ocr",
                     "cover_alt_text": "",
                 },
             )
@@ -227,6 +244,7 @@ async def test_real_database_login_profile_encryption_replay_and_logout() -> Non
                     "username": "test_person",
                     "display_name": "Test Person",
                     "date_of_birth": "2000-01-03",
+                    "date_of_birth_source": "on_device_ocr",
                     "cover_alt_text": "",
                 },
             )

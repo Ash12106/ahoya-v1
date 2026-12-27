@@ -3,7 +3,7 @@
 import { useState, type ChangeEvent } from "react";
 import { createWorker, OEM } from "tesseract.js";
 
-import { extractDateOfBirth, extractName } from "@/lib/id-ocr-parser.mjs";
+import { extractDateOfBirth, extractName } from "../lib/id-ocr-parser.mjs";
 
 type IdAssistedResult = {
   dateOfBirth: string;
