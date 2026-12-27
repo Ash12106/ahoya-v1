@@ -1,6 +1,11 @@
 import Link from "next/link";
+import { connection } from "next/server";
 
-export default function CookieDetailsPage() {
+// Dynamic rendering lets Next attach the per-request CSP nonce to scripts;
+// a static page would ship nonce-less scripts the CSP blocks, leaving
+// hydration dead.
+export default async function CookieDetailsPage() {
+  await connection();
   return (
     <main className="mx-auto min-h-dvh w-full max-w-3xl px-6 py-16 text-ink sm:px-10">
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">Ahoya</p>

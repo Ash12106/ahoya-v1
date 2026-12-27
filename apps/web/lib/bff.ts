@@ -1,6 +1,8 @@
 import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
 
+import { useSecureSessionCookie } from "./session-cookie.mjs";
+
 const maxJsonBodyBytes = 4096;
 
 export function apiOrigin(): string | null {
@@ -27,7 +29,15 @@ export function apiOrigin(): string | null {
 export async function apiSessionToken(request: NextRequest): Promise<string | null> {
   if (!process.env.AUTH_SECRET) return null;
   try {
-    const token = await getToken({ req: request, secret: process.env.AUTH_SECRET });
+    const token = await getToken({
+      req: request,
+      secret: process.env.AUTH_SECRET,
+      secureCookie: useSecureSessionCookie({
+        authUrl: process.env.AUTH_URL,
+        forwardedProto: request.headers.get("x-forwarded-proto"),
+        requestUrl: request.url,
+      }),
+    });
     if (
       typeof token?.apiSessionToken !== "string" ||
       !/^[A-Za-z0-9_-]{43,128}$/.test(token.apiSessionToken) ||
@@ -121,7 +131,7 @@ export async function forwardJson(
       },
       body,
       cache: "no-store",
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(30_000),
     });
     const data: unknown = await upstream.json().catch(() => null);
     const responseHeaders = new Headers({ "Cache-Control": "private, no-store" });

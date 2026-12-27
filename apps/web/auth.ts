@@ -73,7 +73,7 @@ async function createApiSession(googleSubject: string): Promise<{
         : {}),
     },
     cache: "no-store",
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
     throw new Error("Could not establish the application session");

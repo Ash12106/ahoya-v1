@@ -29,6 +29,9 @@ RUN groupadd --system --gid 1001 nodejs && useradd --system --uid 1001 --gid nod
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+# Legal pages render per request (CSP nonce), so the drafts must exist
+# at runtime, not only during the build-time prerender.
+COPY --from=builder --chown=nextjs:nodejs /app/legal-content ./legal-content
 USER nextjs
 EXPOSE 3000
 CMD ["node", "server.js"]

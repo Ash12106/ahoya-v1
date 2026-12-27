@@ -74,7 +74,7 @@ export default async function HomePage() {
 
           <aside className="border-l-2 border-brand py-2 pl-5" aria-label="Account setup status">
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-soft">Account setup</p>
-            <p className="mt-2 text-lg font-medium">{session ? "Signed in" : "Email or Google sign-in"}</p>
+            <p className="mt-2 text-lg font-medium">{session ? "Signed in" : isSignInConfigured ? "Email or Google sign-in" : "Email sign-in"}</p>
             {session ? (
               <p className="mt-2 text-sm leading-6 text-muted-soft">
                 Your application session is active. Continue to your private profile settings.
