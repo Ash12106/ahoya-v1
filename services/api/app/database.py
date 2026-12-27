@@ -167,3 +167,23 @@ async def ensure_group_indexes(database: AsyncDatabase[dict[str, object]]) -> No
             )
         ]
     )
+
+
+async def ensure_message_indexes(database: AsyncDatabase[dict[str, object]]) -> None:
+    """Create conversation and message indexes for participant lookups."""
+    await database["conversations"].create_indexes(
+        [
+            IndexModel(
+                [("participant_user_ids", ASCENDING), ("updated_at", DESCENDING)],
+                name="conversations_participant_updated",
+            )
+        ]
+    )
+    await database["messages"].create_indexes(
+        [
+            IndexModel(
+                [("conversation_id", ASCENDING), ("created_at", DESCENDING)],
+                name="messages_conversation_created",
+            )
+        ]
+    )

@@ -19,6 +19,7 @@ from app.consents.routes import router as consents_router
 from app.database import (
     ensure_foundation_indexes,
     ensure_group_indexes,
+    ensure_message_indexes,
     ensure_phase1_indexes,
     ensure_post_indexes,
     supports_phase1_transactions,
@@ -29,6 +30,7 @@ from app.health import router as health_router
 from app.krawl.middleware import KrawlMiddleware
 from app.krawl.service import KrawlService
 from app.logging_config import configure_logging
+from app.messages.routes import router as messages_router
 from app.middleware import RequestIdMiddleware, SecurityHeadersMiddleware
 from app.posts.routes import router as posts_router
 from app.profiles.media import router as profile_media_router
@@ -81,6 +83,7 @@ def create_app(
                         await ensure_phase1_indexes(database)
                         await ensure_post_indexes(database)
                         await ensure_group_indexes(database)
+                        await ensure_message_indexes(database)
             except PyMongoError as exc:
                 app.state.phase1_writes_ready = False
                 logger.error(
@@ -124,6 +127,7 @@ def create_app(
     app.include_router(public_profiles_router)
     app.include_router(posts_router)
     app.include_router(groups_router)
+    app.include_router(messages_router)
     app.include_router(profile_media_router)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_error_handler)

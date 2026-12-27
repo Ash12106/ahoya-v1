@@ -39,7 +39,7 @@ class GroupCreate(BaseModel):
         return _clean_text(value)
 
 
-async def _require_profile(database: Any, user_id: str) -> dict[str, Any]:
+async def require_profile(database: Any, user_id: str) -> dict[str, Any]:
     profile = await database["profiles"].find_one(
         {"user_id": user_id},
         projection={"username": 1, "display_name": 1},
@@ -85,7 +85,7 @@ async def create_group(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    await _require_profile(database, user.user_id)
+    await require_profile(database, user.user_id)
     if not content_filter_allows(payload.name) or not content_filter_allows(payload.description):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")
     await enforce_shared_rate_limit(
@@ -149,7 +149,7 @@ async def join_group(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    await _require_profile(database, user.user_id)
+    await require_profile(database, user.user_id)
     group = await _get_group(database, group_id)
     if user.user_id not in _members(group):
         await enforce_shared_rate_limit(
@@ -252,7 +252,7 @@ async def create_group_post(
     user: Annotated[AuthenticatedUser, Depends(require_user)],
 ) -> dict[str, Any]:
     database = request.app.state.database
-    profile = await _require_profile(database, user.user_id)
+    profile = await require_profile(database, user.user_id)
     await _require_member(database, group_id, user.user_id)
     if not content_filter_allows(payload.body):
         raise HTTPException(status_code=422, detail="contact_details_not_allowed")
