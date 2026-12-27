@@ -7,6 +7,7 @@ from pymongo.errors import PyMongoError
 from starlette.responses import JSONResponse
 
 from app.errors import error_body
+from app.rate_limit import last_store_error
 
 logger = logging.getLogger("ahoya.health")
 router = APIRouter()
@@ -24,6 +25,7 @@ async def liveness(request: Request) -> dict[str, object]:
         "last_store_error_code": getattr(request.app.state, "last_store_error_code", None),
         "last_store_error_type": getattr(request.app.state, "last_store_error_type", None),
         "last_register_stage": getattr(request.app.state, "last_register_stage", None),
+        "rate_limit_error": dict(last_store_error),
     }
 
 
