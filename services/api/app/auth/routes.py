@@ -354,6 +354,10 @@ async def register_password_account(
         # Generic response: do not reveal whether the email is registered.
         pass
     except PyMongoError as exc:
+        logger.error(
+            "password_register_store_failed",
+            extra={"error_type": type(exc).__name__, "error_code": getattr(exc, "code", None)},
+        )
         raise HTTPException(status_code=503) from exc
     response.headers["Cache-Control"] = "private, no-store"
     return {"created": True, "email_verification": "pending_mail_not_configured"}
