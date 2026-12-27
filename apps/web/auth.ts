@@ -173,7 +173,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
 });
 
-export const isGoogleConfigured = googleConfigured;
 export const isSignInConfigured = Boolean(
   googleConfigured &&
     process.env.AUTH_SECRET &&
