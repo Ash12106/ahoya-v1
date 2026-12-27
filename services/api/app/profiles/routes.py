@@ -190,8 +190,15 @@ async def get_profile(
     response.headers["Cache-Control"] = "private, no-store"
     if profile is None:
         active_consents = await _active_onboarding_consents(database, user.user_id, settings)
+        account = await database["users"].find_one(
+            {"_id": user.user_id}, projection={"pending_display_name": 1}
+        )
+        pending_display_name = account.get("pending_display_name") if account else None
         return {
             "profile": None,
+            "pending_display_name": (
+                pending_display_name if isinstance(pending_display_name, str) else None
+            ),
             "contact_email_changes_remaining": 2,
             "date_of_birth_collection_enabled": settings.dob_collection_enabled,
             "minimum_age_years": MINIMUM_AGE_YEARS,

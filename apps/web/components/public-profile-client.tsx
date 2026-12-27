@@ -12,18 +12,24 @@ type PublicProfile = {
 export function PublicProfileClient({ username }: { username: string }) {
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [missing, setMissing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    void fetch(`/api/profiles/${username}`, { cache: "no-store" }).then(async (response) => {
-      if (cancelled) return;
-      if (!response.ok) {
-        setMissing(true);
-        return;
-      }
-      const data = (await response.json()) as { profile: PublicProfile };
-      setProfile(data.profile);
-    });
+    void fetch(`/api/profiles/${encodeURIComponent(username)}`, { cache: "no-store" })
+      .then(async (response) => {
+        if (cancelled) return;
+        if (!response.ok) {
+          if (response.status === 404) setMissing(true);
+          else setLoadError(true);
+          return;
+        }
+        const data = (await response.json()) as { profile: PublicProfile };
+        setProfile(data.profile);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -34,6 +40,16 @@ export function PublicProfileClient({ username }: { username: string }) {
       <div className="mx-auto w-full max-w-2xl px-5 py-16 text-center sm:px-8">
         <h1 className="text-2xl font-semibold text-ink">Profile not found</h1>
         <p className="mt-2 text-sm text-muted-soft">No Ahoya member uses @{username}.</p>
+      </div>
+    );
+  }
+  if (loadError) {
+    return (
+      <div className="mx-auto w-full max-w-2xl px-5 py-16 text-center sm:px-8">
+        <h1 className="text-2xl font-semibold text-ink">Profile could not load</h1>
+        <p className="mt-2 text-sm text-muted-soft">
+          Check your connection and try again in a minute.
+        </p>
       </div>
     );
   }

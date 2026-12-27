@@ -102,6 +102,10 @@ def test_register_login_and_reset_flow() -> None:
         token = login.json()["session_token"]
         me = web.get("/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
         assert me.status_code == 200
+        profile = web.get("/v1/profiles/me", headers={"Authorization": f"Bearer {token}"})
+        assert profile.status_code == 200
+        assert profile.json()["profile"] is None
+        assert profile.json()["pending_display_name"] == "Asha Rao"
 
         reset = web.post(
             "/v1/auth/password/reset-request", json={"email": email}, headers=headers()

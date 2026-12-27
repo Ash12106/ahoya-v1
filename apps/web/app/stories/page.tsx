@@ -8,7 +8,7 @@ import { StoriesClient } from "@/components/stories-client";
 export default async function StoriesPage() {
   await connection();
   const session = process.env.AUTH_SECRET ? await auth() : null;
-  if (!session) redirect("/");
+  if (!session) redirect("/signin?callbackUrl=/stories");
   return (
     <main className="min-h-screen bg-surface text-ink">
       <AppNav />

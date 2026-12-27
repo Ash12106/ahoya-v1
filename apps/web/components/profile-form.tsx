@@ -90,6 +90,9 @@ export function ProfileForm() {
         setSettings(data);
         setTermsAccepted(data.terms_accepted);
         setPrivacyAccepted(data.privacy_accepted);
+        if (!data.profile && data.pending_display_name) {
+          setDisplayName(data.pending_display_name);
+        }
         if (data.profile) {
           setUsername(data.profile.username ?? "");
           setDisplayName(data.profile.display_name);
@@ -325,7 +328,7 @@ export function ProfileForm() {
 
       {settings ? (
         <>
-          <form className="space-y-8" onSubmit={saveProfile}>
+          <form className="space-y-8" method="post" onSubmit={saveProfile}>
           <div className="grid gap-6 sm:grid-cols-2">
           <ProfileMediaSection
             avatarPresent={avatarPresent}

@@ -14,17 +14,30 @@ export function StoriesClient() {
   const [stories, setStories] = useState<Story[] | null>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
 
   const load = useCallback(async () => {
-    const response = await fetch("/api/stories", { cache: "no-store" });
+    let response: Response;
+    try {
+      response = await fetch("/api/stories", { cache: "no-store" });
+    } catch {
+      setError("Stories could not load. Check your connection and try again.");
+      setStories([]);
+      return;
+    }
     if (!response.ok) {
       setError("Stories could not load. Try again.");
       setStories([]);
       return;
     }
-    const data = (await response.json()) as { stories: Story[] };
-    setStories(data.stories);
+    try {
+      const data = (await response.json()) as { stories: Story[] };
+      setStories(data.stories);
+    } catch {
+      setError("Stories could not load. Try again.");
+      setStories([]);
+    }
   }, []);
 
   useEffect(() => {
@@ -41,12 +54,25 @@ export function StoriesClient() {
   }
 
   async function report(id: string) {
-    const response = await fetch("/api/reports", {
+    let response: Response;
+    try {
+      response = await fetch("/api/reports", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target_type: "story", target_id: id, reason: "other" }),
-    });
-    setError(response.ok ? "Report sent to moderators." : "Report could not be sent. Try again.");
+        body: JSON.stringify({ target_type: "story", target_id: id, reason: "other" }),
+      });
+    } catch {
+      setNotice(null);
+      setError("Report could not be sent. Check your connection and try again.");
+      return;
+    }
+    if (response.ok) {
+      setError(null);
+      setNotice("Report sent to moderators.");
+    } else {
+      setNotice(null);
+      setError("Report could not be sent. Try again.");
+    }
   }
 
   async function submit() {
@@ -103,6 +129,11 @@ export function StoriesClient() {
         {error ? (
           <p role="alert" className="mt-3 text-sm text-danger">
             {error}
+          </p>
+        ) : null}
+        {notice ? (
+          <p role="status" className="mt-3 text-sm text-success">
+            {notice}
           </p>
         ) : null}
       </div>

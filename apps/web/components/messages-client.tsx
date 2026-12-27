@@ -26,15 +26,29 @@ export function MessagesClient() {
   const openRequest = useRef(0);
 
   const load = useCallback(async (offset = 0) => {
-    const response = await fetch(`/api/conversations?limit=20&offset=${offset}`, {
-      cache: "no-store",
-    });
+    let response: Response;
+    try {
+      response = await fetch(`/api/conversations?limit=20&offset=${offset}`, {
+        cache: "no-store",
+      });
+    } catch {
+      setError("Conversations could not load. Check your connection and try again.");
+      if (offset === 0) setConversations([]);
+      return;
+    }
     if (!response.ok) {
       setError("Conversations could not load. Try again.");
       if (offset === 0) setConversations([]);
       return;
     }
-    const data = (await response.json()) as { conversations: Conversation[] };
+    let data: { conversations: Conversation[] };
+    try {
+      data = (await response.json()) as { conversations: Conversation[] };
+    } catch {
+      setError("Conversations could not load. Try again.");
+      if (offset === 0) setConversations([]);
+      return;
+    }
     setConversations((current) =>
       offset === 0 || !current ? data.conversations : [...current, ...data.conversations],
     );
@@ -48,17 +62,32 @@ export function MessagesClient() {
     const ticket = ++openRequest.current;
     setOpenId(conversation.id);
     if (offset === 0) setDraft("");
-    const response = await fetch(
-      `/api/conversations/${conversation.id}/messages?limit=50&offset=${offset}`,
-      { cache: "no-store" },
-    );
+    let response: Response;
+    try {
+      response = await fetch(
+        `/api/conversations/${conversation.id}/messages?limit=50&offset=${offset}`,
+        { cache: "no-store" },
+      );
+    } catch {
+      if (ticket === openRequest.current) {
+        setError("Messages could not load. Check your connection and try again.");
+        if (offset === 0) setMessages([]);
+      }
+      return;
+    }
     if (ticket !== openRequest.current) return;
     if (!response.ok) {
       setError("Messages could not load.");
       if (offset === 0) setMessages([]);
       return;
     }
-    const data = (await response.json()) as { messages: Message[] };
+    let data: { messages: Message[] };
+    try {
+      data = (await response.json()) as { messages: Message[] };
+    } catch {
+      if (ticket === openRequest.current) setError("Messages could not load.");
+      return;
+    }
     if (ticket === openRequest.current) {
       setMessages((current) => (offset === 0 ? data.messages : [...data.messages, ...current]));
     }
