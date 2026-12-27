@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     dob_collection_notice_version: str = ""
     dob_collection_notice_text: str = ""
     dob_collection_enabled: bool = False
+    terms_of_service_notice_version: str = "terms-alpha-v1"
+    privacy_notice_version: str = "privacy-alpha-v1"
     cloudflare_origin_token: SecretStr | None = None
     r2_account_id: str = ""
     r2_bucket_name: str = ""

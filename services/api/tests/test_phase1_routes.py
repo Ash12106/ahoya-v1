@@ -273,16 +273,21 @@ def test_session_profile_consent_and_logout_use_server_side_state() -> None:
         assert empty_export.json()["profile"] is None
         assert empty_export.json()["consents"] == []
 
-        consent = web.post(
-            "/v1/consents",
-            headers=headers,
-            json={
-                "purpose": "self_declared_date_of_birth",
-                "notice_version": "test-v1",
-                "consented": True,
-            },
-        )
-        assert consent.status_code == 201
+        for purpose, notice_version in (
+            ("terms_of_service", "terms-alpha-v1"),
+            ("privacy_notice", "privacy-alpha-v1"),
+            ("id_assisted_age_screening", "test-v1"),
+        ):
+            consent = web.post(
+                "/v1/consents",
+                headers=headers,
+                json={
+                    "purpose": purpose,
+                    "notice_version": notice_version,
+                    "consented": True,
+                },
+            )
+            assert consent.status_code == 201
 
         saved = web.patch(
             "/v1/profiles/me",
@@ -291,6 +296,7 @@ def test_session_profile_consent_and_logout_use_server_side_state() -> None:
                 "username": "profile_owner",
                 "display_name": "Profile Owner",
                 "date_of_birth": "1998-03-14",
+                "date_of_birth_source": "on_device_ocr",
                 "cover_alt_text": "",
                 "contact_email": "ash@example.com",
                 "phone_number": "+91 (98765) 43210",
@@ -305,7 +311,7 @@ def test_session_profile_consent_and_logout_use_server_side_state() -> None:
         assert "1998-03-14" not in json.dumps(profile_document, default=str)
         assert "ash@example.com" not in json.dumps(profile_document, default=str)
         assert "+919876543210" not in json.dumps(profile_document, default=str)
-        assert len(mongo.database["consent_events"].documents) == 1
+        assert len(mongo.database["consent_events"].documents) == 3
 
         read_back = web.get("/v1/profiles/me", headers=headers)
         assert read_back.json()["profile"]["date_of_birth"] == "1998-03-14"
@@ -314,15 +320,15 @@ def test_session_profile_consent_and_logout_use_server_side_state() -> None:
 
         current_user = next(iter(mongo.database["users"].documents.values()))
         current_user["created_at"] = datetime(2026, 1, 1)
-        first_consent = next(iter(mongo.database["consent_events"].documents.values()))
-        first_consent["consented_at"] = datetime(2026, 1, 2)
+        for index, event in enumerate(mongo.database["consent_events"].documents.values()):
+            event["consented_at"] = datetime(2026, 1, 2 + index, tzinfo=UTC)
         mongo.database["consent_events"].documents["second-consent"] = {
             "user_id": current_user["_id"],
-            "purpose": "self_declared_date_of_birth",
+            "purpose": "id_assisted_age_screening",
             "scope": ["date_of_birth_storage"],
             "notice_version": "test-v2",
-            "consented_at": datetime(2026, 1, 3),
-            "withdrawn_at": datetime(2026, 1, 4),
+            "consented_at": datetime(2026, 1, 5, tzinfo=UTC),
+            "withdrawn_at": datetime(2026, 1, 6, tzinfo=UTC),
         }
         mongo.database["users"].documents["another-user"] = {
             "_id": "another-user",
@@ -337,7 +343,7 @@ def test_session_profile_consent_and_logout_use_server_side_state() -> None:
         }
         mongo.database["consent_events"].documents["another-consent"] = {
             "user_id": "another-user",
-            "purpose": "self_declared_date_of_birth",
+            "purpose": "id_assisted_age_screening",
             "scope": ["other_personal_data"],
             "notice_version": "another-user-notice",
             "consented_at": datetime.now(UTC),
@@ -354,10 +360,17 @@ def test_session_profile_consent_and_logout_use_server_side_state() -> None:
         assert export_data["profile"]["contact_email"] == "ash@example.com"
         assert export_data["profile"]["phone_number"] == "+919876543210"
         assert export_data["account"]["status"] == "active"
-        assert len(export_data["consents"]) == 2
-        assert export_data["consents"][0]["notice_version"] == "test-v1"
-        assert export_data["consents"][1]["notice_version"] == "test-v2"
-        assert export_data["consents"][1]["withdrawn_at"] == "2026-01-04T00:00:00+00:00"
+        assert len(export_data["consents"]) == 4
+        assert {item["notice_version"] for item in export_data["consents"]} >= {
+            "test-v1",
+            "test-v2",
+            "terms-alpha-v1",
+            "privacy-alpha-v1",
+        }
+        withdrawn = next(
+            item for item in export_data["consents"] if item["notice_version"] == "test-v2"
+        )
+        assert withdrawn["withdrawn_at"] == "2026-01-06T00:00:00+00:00"
         serialized_export = json.dumps(export_data)
         assert "google-subject-for-route-test" not in serialized_export
         assert "another-google-subject" not in serialized_export
@@ -450,9 +463,19 @@ def test_dob_collection_gate_allows_basic_profile_but_blocks_dob() -> None:
             headers={"Authorization": f"Bearer {make_assertion(private_key)}"},
         )
         token = login.json()["session_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        for purpose, notice_version in (
+            ("terms_of_service", "terms-alpha-v1"),
+            ("privacy_notice", "privacy-alpha-v1"),
+        ):
+            assert web.post(
+                "/v1/consents",
+                headers=headers,
+                json={"purpose": purpose, "notice_version": notice_version, "consented": True},
+            ).status_code == 201
         basic_profile = web.patch(
             "/v1/profiles/me",
-            headers={"Authorization": f"Bearer {token}"},
+            headers=headers,
             json={
                 "username": "profile_owner",
                 "display_name": "Profile Owner",
@@ -461,16 +484,16 @@ def test_dob_collection_gate_allows_basic_profile_but_blocks_dob() -> None:
         )
         assert basic_profile.status_code == 200
         assert basic_profile.json()["profile"]["date_of_birth"] is None
-        assert not mongo.database["consent_events"].documents
+        assert len(mongo.database["consent_events"].documents) == 2
         export = web.get("/v1/account/export", headers={"Authorization": f"Bearer {token}"})
         assert export.status_code == 200
         assert export.json()["profile"]["username"] == "profile_owner"
         assert export.json()["profile"]["date_of_birth"] is None
-        assert export.json()["consents"] == []
+        assert len(export.json()["consents"]) == 2
 
         dob_profile = web.patch(
             "/v1/profiles/me",
-            headers={"Authorization": f"Bearer {token}"},
+            headers=headers,
             json={
                 "username": "profile_owner",
                 "display_name": "Profile Owner",

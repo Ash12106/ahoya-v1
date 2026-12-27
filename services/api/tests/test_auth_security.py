@@ -215,7 +215,7 @@ def test_profile_contact_fields_are_normalized_and_validated() -> None:
 
 def test_consent_requires_supported_purpose_and_explicit_acceptance() -> None:
     valid = {
-        "purpose": "self_declared_date_of_birth",
+        "purpose": "id_assisted_age_screening",
         "notice_version": "notice-v1",
         "consented": True,
     }

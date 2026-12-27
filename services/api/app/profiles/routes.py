@@ -53,6 +53,7 @@ class ProfileUpdate(BaseModel):
     username: str = Field(min_length=3, max_length=24, pattern=r"^[a-z0-9_]+$")
     display_name: str = Field(min_length=1, max_length=80)
     date_of_birth: date | None = None
+    date_of_birth_source: str | None = Field(default=None, pattern=r"^on_device_ocr$")
     cover_alt_text: str = Field(default="", max_length=250)
     contact_email: str | None = Field(default=None, max_length=254)
     phone_number: str | None = Field(default=None, max_length=32)
@@ -177,44 +178,50 @@ async def get_profile(
 ) -> dict[str, Any]:
     """Return only the authenticated user's profile fields."""
     database = request.app.state.database
+    settings = request.app.state.settings
     profile = await database["profiles"].find_one(
         {"user_id": user.user_id},
         projection={"_id": 0},
     )
     response.headers["Cache-Control"] = "private, no-store"
     if profile is None:
+        active_consents = await _active_onboarding_consents(database, user.user_id, settings)
         return {
             "profile": None,
             "contact_email_changes_remaining": 2,
-            "date_of_birth_collection_enabled": request.app.state.settings.dob_collection_enabled,
+            "date_of_birth_collection_enabled": settings.dob_collection_enabled,
             "minimum_age_years": MINIMUM_AGE_YEARS,
             "date_of_birth_consent_notice": (
-                request.app.state.settings.dob_collection_notice_text
-                if request.app.state.settings.dob_collection_enabled
+                settings.dob_collection_notice_text
+                if settings.dob_collection_enabled
                 else None
             ),
             "date_of_birth_consent_notice_version": (
-                request.app.state.settings.dob_collection_notice_version
-                if request.app.state.settings.dob_collection_enabled
+                settings.dob_collection_notice_version
+                if settings.dob_collection_enabled
                 else None
             ),
+            **active_consents,
+            "terms_of_service_notice_version": settings.terms_of_service_notice_version,
+            "privacy_notice_version": settings.privacy_notice_version,
         }
     try:
         dob = (
-            decrypt_date_of_birth(profile, user.user_id, request.app.state.settings)
+            decrypt_date_of_birth(profile, user.user_id, settings)
             if any(key in profile for key in ("dob_key_id", "dob_nonce", "dob_ciphertext"))
             else None
         )
         contact_email = decrypt_profile_contact(
-            profile, "contact_email", user.user_id, request.app.state.settings
+            profile, "contact_email", user.user_id, settings
         )
         phone_number = decrypt_profile_contact(
-            profile, "phone_number", user.user_id, request.app.state.settings
+            profile, "phone_number", user.user_id, settings
         )
     except ValueError as exc:
         logger.error("profile_pii_decrypt_failed", extra={"field": "profile_contact"})
         raise HTTPException(status_code=503) from exc
     updated_at = profile.get("updated_at")
+    active_consents = await _active_onboarding_consents(database, user.user_id, settings)
     return {
         "profile": {
             "username": profile.get("username"),
@@ -230,19 +237,49 @@ async def get_profile(
         "contact_email_changes_remaining": contact_email_changes_remaining(
             profile.get("contact_email_change_history")
         ),
-        "date_of_birth_collection_enabled": request.app.state.settings.dob_collection_enabled,
+        "date_of_birth_collection_enabled": settings.dob_collection_enabled,
         "minimum_age_years": MINIMUM_AGE_YEARS,
         "date_of_birth_consent_notice": (
-            request.app.state.settings.dob_collection_notice_text
-            if request.app.state.settings.dob_collection_enabled
+            settings.dob_collection_notice_text
+            if settings.dob_collection_enabled
             else None
         ),
         "date_of_birth_consent_notice_version": (
-            request.app.state.settings.dob_collection_notice_version
-            if request.app.state.settings.dob_collection_enabled
+            settings.dob_collection_notice_version
+            if settings.dob_collection_enabled
             else None
         ),
+        **active_consents,
+        "terms_of_service_notice_version": settings.terms_of_service_notice_version,
+        "privacy_notice_version": settings.privacy_notice_version,
     }
+
+
+async def _active_onboarding_consents(
+    database: Any,
+    user_id: str,
+    settings: Any,
+) -> dict[str, bool]:
+    """Report only whether this owner accepted each currently active notice version."""
+    terms = await database["consent_events"].find_one(
+        {
+            "user_id": user_id,
+            "purpose": "terms_of_service",
+            "notice_version": settings.terms_of_service_notice_version,
+            "withdrawn_at": {"$exists": False},
+        },
+        projection={"_id": 1},
+    )
+    privacy = await database["consent_events"].find_one(
+        {
+            "user_id": user_id,
+            "purpose": "privacy_notice",
+            "notice_version": settings.privacy_notice_version,
+            "withdrawn_at": {"$exists": False},
+        },
+        projection={"_id": 1},
+    )
+    return {"terms_accepted": terms is not None, "privacy_accepted": privacy is not None}
 
 
 @router.patch("")
@@ -271,6 +308,22 @@ async def update_profile(
                 projection={"_id": 0},
                 session=mongo_session,
             )
+
+            for purpose, notice_version in (
+                ("terms_of_service", settings.terms_of_service_notice_version),
+                ("privacy_notice", settings.privacy_notice_version),
+            ):
+                accepted = await database["consent_events"].find_one(
+                    {
+                        "user_id": user.user_id,
+                        "purpose": purpose,
+                        "notice_version": notice_version,
+                        "withdrawn_at": {"$exists": False},
+                    },
+                    session=mongo_session,
+                )
+                if accepted is None:
+                    raise HTTPException(status_code=403)
 
             recent_username_changes: list[datetime] = []
             if existing_profile is not None:
@@ -376,14 +429,26 @@ async def update_profile(
                 consent = await database["consent_events"].find_one(
                     {
                         "user_id": user.user_id,
-                        "purpose": "self_declared_date_of_birth",
+                        "purpose": "id_assisted_age_screening",
                         "notice_version": settings.dob_collection_notice_version,
                         "withdrawn_at": {"$exists": False},
                     },
                     session=mongo_session,
                 )
                 if consent is None:
+                    consent = await database["consent_events"].find_one(
+                        {
+                            "user_id": user.user_id,
+                            "purpose": "self_declared_date_of_birth",
+                            "notice_version": settings.dob_collection_notice_version,
+                            "withdrawn_at": {"$exists": False},
+                        },
+                        session=mongo_session,
+                    )
+                if consent is None:
                     raise HTTPException(status_code=403)
+                if payload.date_of_birth_source != "on_device_ocr":
+                    raise HTTPException(status_code=422)
 
             stored_dob = existing_dob or payload.date_of_birth
             encrypted_dob = (
@@ -403,6 +468,11 @@ async def update_profile(
                 "user_id": user.user_id,
                 "contact_email_change_history": contact_email_history,
                 **encrypted_dob,
+                **(
+                    {"date_of_birth_source": "on_device_ocr"}
+                    if payload.date_of_birth is not None and existing_dob is None
+                    else {}
+                ),
                 "updated_at": now,
             }
             profile_unsets: dict[str, str] = {}

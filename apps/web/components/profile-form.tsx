@@ -2,6 +2,9 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
+import Link from "next/link";
+
+import { IdAssistedScreening } from "@/components/id-assisted-screening";
 
 type Profile = {
   username: string | null;
@@ -22,6 +25,10 @@ type ProfileResponse = {
   minimum_age_years: number;
   date_of_birth_consent_notice: string | null;
   date_of_birth_consent_notice_version: string | null;
+  terms_of_service_notice_version: string;
+  privacy_notice_version: string;
+  terms_accepted: boolean;
+  privacy_accepted: boolean;
 };
 
 function latestEligibleBirthDate(minimumAgeYears: number): string {
@@ -41,7 +48,10 @@ export function ProfileForm() {
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [savedDateOfBirth, setSavedDateOfBirth] = useState("");
   const [coverAltText, setCoverAltText] = useState("");
-  const [consent, setConsent] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [idProcessingConsent, setIdProcessingConsent] = useState(false);
+  const [dateOfBirthFromOcr, setDateOfBirthFromOcr] = useState(false);
   const [settings, setSettings] = useState<ProfileResponse | null>(null);
   const [status, setStatus] = useState("Loading your profile settings.");
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +111,8 @@ export function ProfileForm() {
       .then((data) => {
         if (!active) return;
         setSettings(data);
+        setTermsAccepted(data.terms_accepted);
+        setPrivacyAccepted(data.privacy_accepted);
         if (data.profile) {
           setUsername(data.profile.username ?? "");
           setDisplayName(data.profile.display_name);
@@ -109,6 +121,7 @@ export function ProfileForm() {
           const storedDate = data.profile.date_of_birth ?? "";
           setDateOfBirth(storedDate);
           setSavedDateOfBirth(storedDate);
+          setDateOfBirthFromOcr(storedDate.length > 0);
           setCoverAltText(data.profile.cover_alt_text);
           setAvatarPresent(data.profile.avatar_media_present);
           setCoverPresent(data.profile.cover_media_present);
@@ -135,19 +148,30 @@ export function ProfileForm() {
     setStatus("");
     setSaving(true);
     try {
+      if (!settings?.terms_accepted && !termsAccepted) {
+        throw new Error("Read and accept Ahoya's Terms of Service to continue.");
+      }
+      if (!settings?.privacy_accepted && !privacyAccepted) {
+        throw new Error("Read and accept Ahoya's Privacy Notice to continue.");
+      }
       const dateOfBirthChanged = dateOfBirth.length > 0 && dateOfBirth !== savedDateOfBirth;
       if (dateOfBirthChanged) {
-        if (!collectionEnabled || !consent) {
-          throw new Error("Review the date of birth notice and give consent before saving it.");
+        if (!collectionEnabled || !dateOfBirthFromOcr) {
+          throw new Error("Use on-device OCR and review the date of birth before saving it.");
         }
+      }
+      for (const item of [
+        ...(!settings?.terms_accepted
+          ? [{ purpose: "terms_of_service", notice_version: settings?.terms_of_service_notice_version }]
+          : []),
+        ...(!settings?.privacy_accepted
+          ? [{ purpose: "privacy_notice", notice_version: settings?.privacy_notice_version }]
+          : []),
+      ]) {
         const consentResponse = await fetch("/api/consents", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            purpose: "self_declared_date_of_birth",
-            notice_version: settings?.date_of_birth_consent_notice_version,
-            consented: true,
-          }),
+          body: JSON.stringify({ ...item, consented: true }),
         });
         if (!consentResponse.ok) throw new Error("Consent could not be recorded.");
       }
@@ -160,7 +184,7 @@ export function ProfileForm() {
           contact_email: contactEmail.trim() || null,
           phone_number: phoneNumber.trim() || null,
           ...(collectionEnabled && dateOfBirth.length > 0 && !savedDateOfBirth
-            ? { date_of_birth: dateOfBirth }
+            ? { date_of_birth: dateOfBirth, date_of_birth_source: "on_device_ocr" }
             : {}),
           cover_alt_text: coverAltText,
         }),
@@ -199,6 +223,8 @@ export function ProfileForm() {
               ...current,
               profile: data.profile,
               contact_email_changes_remaining: data.contact_email_changes_remaining,
+              terms_accepted: true,
+              privacy_accepted: true,
             }
           : current,
       );
@@ -211,8 +237,12 @@ export function ProfileForm() {
       setSavedDateOfBirth(storedDate);
       setCoverAltText(data.profile.cover_alt_text);
       setStatus("Your profile was saved.");
-    } catch {
-      setError("Your profile could not be saved. Check the fields and try again.");
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : "Your profile could not be saved. Check the fields and try again.",
+      );
     } finally {
       setSaving(false);
     }
@@ -248,6 +278,23 @@ export function ProfileForm() {
   const collectionEnabled = settings?.date_of_birth_collection_enabled === true;
   const minimumAgeYears = settings?.minimum_age_years ?? 16;
   const notice = settings?.date_of_birth_consent_notice;
+  const belowMinimumAge =
+    dateOfBirth.length > 0 && dateOfBirth > latestEligibleBirthDate(minimumAgeYears);
+
+  async function recordIdProcessingConsent(): Promise<boolean> {
+    const noticeVersion = settings?.date_of_birth_consent_notice_version;
+    if (!collectionEnabled || !noticeVersion) return false;
+    const response = await fetch("/api/consents", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        purpose: "id_assisted_age_screening",
+        notice_version: noticeVersion,
+        consented: true,
+      }),
+    });
+    return response.ok;
+  }
 
   return (
     <section
@@ -390,25 +437,68 @@ export function ProfileForm() {
 
           {collectionEnabled ? (
             <div>
-              <label className="mb-2 block text-sm font-medium" htmlFor="date-of-birth">
-                {savedDateOfBirth ? "Date of birth (locked)" : "Date of birth (required)"}
-              </label>
-              <input
-                autoComplete="bday"
-                className="w-full rounded-none border border-[#b9bbb7] bg-white px-4 py-3 text-base focus-visible:border-[#a90000]"
-                id="date-of-birth"
-                max={latestEligibleBirthDate(minimumAgeYears)}
-                onChange={(event) => setDateOfBirth(event.target.value)}
-                disabled={savedDateOfBirth.length > 0}
-                required
-                type="date"
-                value={dateOfBirth}
-              />
-              <p className="mt-2 text-sm leading-6 text-[#59636a]">
-                {savedDateOfBirth
-                  ? "Your date of birth is locked after the first successful profile save."
-                  : `Ahoya accounts are for people aged ${minimumAgeYears} or older. This self-declared check does not independently verify your age and cannot be changed after saving.`}
-              </p>
+              <div className="space-y-5 border-y border-[#d4d4d1] py-7">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#a90000]">Age screening</p>
+                  <h2 className="mt-2 font-serif text-2xl font-medium tracking-[-0.03em] sm:text-3xl">
+                    {savedDateOfBirth ? "Your date of birth is locked." : "Read your date of birth from an ID."}
+                  </h2>
+                  <p className="mt-3 max-w-2xl text-sm leading-6 text-[#51534f]">
+                    Ahoya alpha reads English text on an Aadhaar card, voter ID, or driving licence in this browser. OCR can be wrong and cannot authenticate your ID or prove it belongs to you. Your home address and ID number are not saved.
+                    {" "}<Link className="font-medium text-[#a90000] underline underline-offset-2" href="/id-processing">Read the ID processing notice.</Link>
+                  </p>
+                </div>
+                {!savedDateOfBirth ? (
+                  <>
+                    <label className="flex items-start gap-3 text-sm leading-6 text-[#414a4f]">
+                      <input
+                        checked={idProcessingConsent}
+                        className="mt-1 size-4 accent-[#a90000]"
+                        onChange={(event) => setIdProcessingConsent(event.target.checked)}
+                        type="checkbox"
+                      />
+                      <span>
+                        I agree to on-device OCR for age screening and profile prefill. After I review the result, Ahoya may save my date of birth. The image stays in this browser and is not sent to FreeAI or uploaded to Ahoya.
+                      </span>
+                    </label>
+                    <IdAssistedScreening
+                      disabled={!idProcessingConsent || saving}
+                      onBeforeProcess={recordIdProcessingConsent}
+                      onExtracted={({ dateOfBirth: extractedDate, displayName: extractedName }) => {
+                        setDateOfBirth(extractedDate);
+                        setDateOfBirthFromOcr(true);
+                        if (extractedName) setDisplayName(extractedName);
+                      }}
+                    />
+                    {dateOfBirth ? (
+                      <div>
+                        <label className="mb-2 block text-sm font-medium" htmlFor="date-of-birth">
+                          Date of birth read from your ID
+                        </label>
+                        <output
+                          aria-live="polite"
+                          className="block w-full border border-[#b9bbb7] bg-white px-4 py-3 text-base"
+                          id="date-of-birth"
+                        >
+                          {dateOfBirth.split("-").reverse().join("-")}
+                        </output>
+                        {belowMinimumAge ? (
+                          <p className="mt-3 rounded-lg border border-[#e3d4b2] bg-[#fffaf0] p-4 text-sm leading-6 text-[#574625]" role="alert">
+                            This date indicates that you are under {minimumAgeYears}. The guardian approval flow is not available in this alpha, so you cannot complete profile setup yet. Do not change your date to bypass the age check.
+                          </p>
+                        ) : null}
+                        <p className="mt-2 text-sm leading-6 text-[#59636a]">
+                          Check this against your document. If the value is wrong, do not save it; select a clearer image and run OCR again. After saving, the date is locked.
+                        </p>
+                      </div>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="rounded-lg border border-[#d4d4d1] bg-white p-4 text-sm leading-6 text-[#51534f]">
+                    Your saved date of birth is locked. Ahoya does not yet have an in-app correction or appeal route. Check the OCR result carefully before saving it.
+                  </p>
+                )}
+              </div>
             </div>
           ) : null}
 
@@ -491,29 +581,46 @@ export function ProfileForm() {
             </p>
           </div>
 
-          {collectionEnabled && notice ? (
-            <div className="border border-[#d4d4d1] bg-white p-5">
-              <h2 className="text-sm font-semibold">Date of birth privacy notice</h2>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#414a4f]">{notice}</p>
-            </div>
+          {collectionEnabled && notice && !savedDateOfBirth ? (
+            <p className="text-xs leading-5 text-[#686a66]">Notice: {notice}</p>
           ) : null}
 
-          {collectionEnabled && dateOfBirth.length > 0 && !savedDateOfBirth ? (
-            <label className="flex items-start gap-3 text-sm leading-6 text-[#414a4f]">
-              <input
-                checked={consent}
-                className="mt-1 size-4 accent-[#a90000]"
-                onChange={(event) => setConsent(event.target.checked)}
-                required={dateOfBirth !== savedDateOfBirth}
-                type="checkbox"
-              />
-              <span>I have read this notice and consent to storing my date of birth for the purposes described above.</span>
-            </label>
-          ) : null}
+          <div className="space-y-4 border-t border-[#d4d4d1] pt-6">
+            <h2 className="text-sm font-semibold">Before you continue</h2>
+            <p className="rounded-lg border border-[#e3d4b2] bg-[#fffaf0] p-4 text-sm leading-6 text-[#574625]">
+              These are alpha draft notices. Aesthetica’s remaining company and contact details and independent legal review will be added in a future version.
+            </p>
+            {!settings?.terms_accepted ? (
+              <label className="flex items-start gap-3 text-sm leading-6 text-[#414a4f]">
+                <input
+                  checked={termsAccepted}
+                  className="mt-1 size-4 accent-[#a90000]"
+                  onChange={(event) => setTermsAccepted(event.target.checked)}
+                  type="checkbox"
+                />
+                <span>I agree to Ahoya’s alpha draft <Link className="font-medium text-[#a90000] underline underline-offset-2" href="/terms">Terms of Service</Link>.</span>
+              </label>
+            ) : (
+              <p className="text-sm text-[#51534f]">You accepted the current Terms of Service.</p>
+            )}
+            {!settings?.privacy_accepted ? (
+              <label className="flex items-start gap-3 text-sm leading-6 text-[#414a4f]">
+                <input
+                  checked={privacyAccepted}
+                  className="mt-1 size-4 accent-[#a90000]"
+                  onChange={(event) => setPrivacyAccepted(event.target.checked)}
+                  type="checkbox"
+                />
+                <span>I have read Ahoya’s alpha draft <Link className="font-medium text-[#a90000] underline underline-offset-2" href="/privacy">Privacy Notice</Link>.</span>
+              </label>
+            ) : (
+              <p className="text-sm text-[#51534f]">You accepted the current Privacy Notice.</p>
+            )}
+          </div>
 
           <button
             className="rounded-none bg-[#a90000] px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#850000] disabled:cursor-wait disabled:bg-[#8d9295]"
-            disabled={saving || (dateOfBirth !== savedDateOfBirth && dateOfBirth.length > 0 && !consent)}
+            disabled={saving || belowMinimumAge || (!settings?.terms_accepted && !termsAccepted) || (!settings?.privacy_accepted && !privacyAccepted) || (collectionEnabled && !savedDateOfBirth && !dateOfBirthFromOcr)}
             type="submit"
           >
             {saving ? "Saving…" : "Save profile"}
