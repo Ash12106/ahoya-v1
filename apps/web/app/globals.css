@@ -1,29 +1,29 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: #a90000;
-  --color-brand-hover: #850000;
+  --color-brand: #b44a2b;
+  --color-brand-hover: #93401f;
   --color-danger: #8a1212;
   --color-danger-surface: #fff1f0;
-  --color-brand-soft: #f0cccc;
-  --color-brand-ink: #4a0909;
-  --color-ink: #15191d;
-  --color-ink-strong: #151515;
-  --color-ink-soft: #414a4f;
-  --color-ink-warm: #41433f;
-  --color-muted: #51534f;
-  --color-muted-soft: #59636a;
-  --color-muted-faint: #686a66;
+  --color-brand-soft: #f3d9c8;
+  --color-brand-ink: #5c2413;
+  --color-ink: #2b2118;
+  --color-ink-strong: #2b2118;
+  --color-ink-soft: #5a4a3a;
+  --color-ink-warm: #5a4a3a;
+  --color-muted: #6b5a4a;
+  --color-muted-soft: #6b5a4a;
+  --color-muted-faint: #7a6a58;
   --color-muted-ghost: #888986;
   --color-disabled: #8d9295;
-  --color-line: #d4d4d1;
-  --color-line-strong: #b9bbb7;
-  --color-line-soft: #e7e7e4;
-  --color-line-cool: #dfe3e5;
-  --color-line-cool-strong: #cfd4d5;
-  --color-line-warm: #c7c7c3;
-  --color-surface: #f6f7f8;
-  --color-surface-warm: #f9f9f7;
+  --color-line: #e8dcc8;
+  --color-line-strong: #d8c6a8;
+  --color-line-soft: #f1e6d2;
+  --color-line-cool: #ead9c2;
+  --color-line-cool-strong: #dcc7a6;
+  --color-line-warm: #e0cdb0;
+  --color-surface: #fbf3e4;
+  --color-surface-warm: #fffaf0;
   --color-success-surface: #f1f8f2;
   --color-success-line: #b8d6bd;
   --color-success: #245b30;
@@ -32,15 +32,15 @@
   --color-warning-surface: #fffaf0;
   --color-warning-line: #e3d4b2;
   --color-warning-ink: #574625;
-  --color-surface-cream: #fffefa;
-  --color-surface-dim: #e4e5e2;
+  --color-surface-cream: #fffdf7;
+  --color-surface-dim: #f3e7d0;
 }
 
 :root {
   color-scheme: light;
   background: var(--color-surface);
   color: var(--color-ink);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: ui-sans-system, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -93,3 +93,13 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+/* Warm Community: cream ground signals welcome; terracotta is the single action colour;
+   serif display carries trust; generous rounding softens every card and control. */
+body{background:radial-gradient(1200px 600px at 80% -10%,#f7e3c8,transparent),var(--color-surface)}
+h1,h2{font-family:Georgia,"Times New Roman",serif;letter-spacing:-.02em}
+input,textarea,select{border-radius:14px!important;background:#fffdf7}
+input:focus,textarea:focus,select:focus{border-color:var(--color-brand)!important;box-shadow:0 0 0 3px var(--color-brand-soft)}
+button{border-radius:999px}
+[class*="rounded-2xl"],[class*="rounded-xl"]{box-shadow:0 10px 30px -18px rgba(92,36,19,.35)}
+header{backdrop-filter:blur(8px)}

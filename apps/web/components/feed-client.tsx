@@ -107,7 +107,7 @@ export function FeedClient() {
   return (
     <div className="mx-auto w-full max-w-2xl px-5 py-10 sm:px-8">
       <h1 className="text-3xl font-semibold tracking-tight text-ink">Feed</h1>
-      <div className="mt-6 rounded-2xl border border-line-cool bg-white p-4">
+      <div className="mt-6 rounded-2xl border border-line-cool bg-surface-warm p-4">
         <label className="text-sm font-medium text-ink" htmlFor="post-body">
           Share something with the community
         </label>
@@ -152,7 +152,7 @@ export function FeedClient() {
       ) : (
         <ul className="mt-8 space-y-4">
           {posts.map((post) => (
-            <li key={post.id} className="rounded-2xl border border-line-cool bg-white p-5">
+            <li key={post.id} className="rounded-2xl border border-line-cool bg-surface-warm p-5">
               <p className="text-sm font-semibold text-ink">
                 {post.author.username ? (
                   <Link className="hover:text-brand" href={`/u/${post.author.username}`}>

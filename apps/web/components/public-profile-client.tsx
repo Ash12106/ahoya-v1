@@ -58,7 +58,7 @@ export function PublicProfileClient({ username }: { username: string }) {
   }
   return (
     <div className="mx-auto w-full max-w-2xl px-5 py-12 sm:px-8">
-      <div className="rounded-3xl border border-line-cool bg-white p-8">
+      <div className="rounded-3xl border border-line-cool bg-surface-warm p-8">
         <div
           aria-hidden="true"
           className="flex h-20 w-20 items-center justify-center rounded-full bg-brand text-3xl font-semibold text-white"

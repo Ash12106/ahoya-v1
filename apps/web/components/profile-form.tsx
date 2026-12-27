@@ -346,7 +346,7 @@ export function ProfileForm() {
             <input
               autoCapitalize="none"
               autoComplete="username"
-              className="w-full rounded-none border border-line-strong bg-white px-4 py-3 text-base focus-visible:border-brand"
+              className="w-full rounded-none border border-line-strong bg-surface-warm px-4 py-3 text-base focus-visible:border-brand"
               id="username"
               maxLength={24}
               minLength={3}
@@ -368,7 +368,7 @@ export function ProfileForm() {
             </label>
             <input
               autoComplete="name"
-              className="w-full rounded-none border border-line-strong bg-white px-4 py-3 text-base focus-visible:border-brand"
+              className="w-full rounded-none border border-line-strong bg-surface-warm px-4 py-3 text-base focus-visible:border-brand"
               id="display-name"
               maxLength={80}
               onChange={(event) => setDisplayName(event.target.value)}
@@ -420,7 +420,7 @@ export function ProfileForm() {
                         </label>
                         <output
                           aria-live="polite"
-                          className="block w-full border border-line-strong bg-white px-4 py-3 text-base"
+                          className="block w-full border border-line-strong bg-surface-warm px-4 py-3 text-base"
                           id="date-of-birth"
                         >
                           {dateOfBirth.split("-").reverse().join("-")}
@@ -437,7 +437,7 @@ export function ProfileForm() {
                     ) : null}
                   </>
                 ) : (
-                  <p className="rounded-lg border border-line bg-white p-4 text-sm leading-6 text-muted">
+                  <p className="rounded-lg border border-line bg-surface-warm p-4 text-sm leading-6 text-muted">
                     Your saved date of birth is locked. Ahoya does not yet have an in-app correction or appeal route. Check the OCR result carefully before saving it.
                   </p>
                 )}
@@ -450,7 +450,7 @@ export function ProfileForm() {
               Cover image description
             </label>
             <input
-              className="w-full rounded-none border border-line-strong bg-white px-4 py-3 text-base focus-visible:border-brand"
+              className="w-full rounded-none border border-line-strong bg-surface-warm px-4 py-3 text-base focus-visible:border-brand"
               id="cover-alt-text"
               maxLength={250}
               onChange={(event) => setCoverAltText(event.target.value)}
@@ -482,7 +482,7 @@ export function ProfileForm() {
                 </label>
                 <input
                   autoComplete="email"
-                  className="w-full rounded-none border border-line-strong bg-white px-4 py-3 text-base focus-visible:border-brand"
+                  className="w-full rounded-none border border-line-strong bg-surface-warm px-4 py-3 text-base focus-visible:border-brand"
                   id="contact-email"
                   maxLength={254}
                   onChange={(event) => setContactEmail(event.target.value)}
@@ -499,7 +499,7 @@ export function ProfileForm() {
                 </label>
                 <input
                   autoComplete="tel"
-                  className="w-full rounded-none border border-line-strong bg-white px-4 py-3 text-base focus-visible:border-brand"
+                  className="w-full rounded-none border border-line-strong bg-surface-warm px-4 py-3 text-base focus-visible:border-brand"
                   id="phone-number"
                   inputMode="tel"
                   maxLength={32}
