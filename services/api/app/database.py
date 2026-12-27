@@ -115,10 +115,22 @@ async def ensure_phase1_indexes(database: AsyncDatabase[dict[str, object]]) -> N
     # Password accounts have no google_subject, so both identity indexes are
     # partial. Drop the original non-partial index first: creating the
     # partial replacement beside it conflicts on the same key pattern.
-    existing = await database["users"].index_information()
-    if "users_google_subject_unique" in existing:
-        await database["users"].drop_index("users_google_subject_unique")
-    await database["users"].create_indexes(
+    try:
+        existing = await database["users"].index_information()
+        if "users_google_subject_unique" in existing:
+            await database["users"].drop_index("users_google_subject_unique")
+    except PyMongoError as exc:
+        logger.error(
+            "index_group_failed",
+            extra={
+                "collection": "users",
+                "error_type": type(exc).__name__,
+                "error_code": getattr(exc, "code", None),
+            },
+        )
+    await _create_indexes_resilient(
+        database,
+        "users",
         [
             IndexModel(
                 [("google_subject", ASCENDING)],
@@ -132,7 +144,7 @@ async def ensure_phase1_indexes(database: AsyncDatabase[dict[str, object]]) -> N
                 name="users_email_hash_unique",
                 partialFilterExpression={"email_hash": {"$type": "string"}},
             ),
-        ]
+        ],
     )
     for collection in ("email_verification_tokens", "password_reset_tokens"):
         await _create_indexes_resilient(
