@@ -150,3 +150,20 @@ async def ensure_post_indexes(database: AsyncDatabase[dict[str, object]]) -> Non
             ),
         ]
     )
+
+
+async def ensure_group_indexes(database: AsyncDatabase[dict[str, object]]) -> None:
+    """Create group indexes: discovery order, membership, and group posts."""
+    await database["groups"].create_indexes(
+        [
+            IndexModel([("created_at", DESCENDING)], name="groups_created_desc"),
+            IndexModel([("member_user_ids", ASCENDING)], name="groups_member"),
+            IndexModel([("owner_user_id", ASCENDING)], name="groups_owner"),
+        ]
+    )
+    await database["posts"].create_indexes(
+        [IndexModel(
+                [("group_id", ASCENDING), ("created_at", DESCENDING)],
+                name="posts_group_created",
+            )]
+    )
