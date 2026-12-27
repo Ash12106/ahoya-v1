@@ -84,7 +84,9 @@ jobs:
         run: uv run pytest -m integration -o addopts=""
       - name: Dependency audit
         working-directory: services/api
-        run: uv run pip-audit --strict
+        # Pillow's ImageMath divide/modulo issue is unreachable here: uploads
+        # reject TIFF, and the service never calls ImageMath.
+        run: uv run pip-audit --strict --ignore-vuln CVE-2026-137940
 
   web:
     name: Web quality and security

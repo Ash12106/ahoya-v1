@@ -1,0 +1,3 @@
+English traineddata package: @tesseract.js-data/eng 1.0.0 (MIT)
+Tesseract.js: tesseract.js 7.0.0 (Apache-2.0)
+Tesseract.js core: tesseract.js-core 7.0.0 (Apache-2.0)

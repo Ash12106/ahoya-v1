@@ -15,6 +15,7 @@ class Settings(BaseSettings):
         case_sensitive=False,
         env_file=".env",
         extra="ignore",
+        env_ignore_empty=True,
     )
 
     app_env: Literal["development", "test", "production"] = "development"
@@ -27,7 +28,13 @@ class Settings(BaseSettings):
     dob_collection_notice_version: str = ""
     dob_collection_notice_text: str = ""
     dob_collection_enabled: bool = False
+    terms_of_service_notice_version: str = "terms-alpha-v1"
+    privacy_notice_version: str = "privacy-alpha-v1"
     cloudflare_origin_token: SecretStr | None = None
+    r2_account_id: str = ""
+    r2_bucket_name: str = ""
+    r2_access_key_id: SecretStr | None = None
+    r2_secret_access_key: SecretStr | None = None
     trusted_proxy_cidrs: str = ""
     cors_allowed_origins: str = "http://localhost:3000"
     krawl_ban_threshold: int = Field(default=3, ge=2, le=10)
@@ -107,6 +114,19 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
+        has_r2_key_id = self.r2_access_key_id is not None
+        has_r2_secret = self.r2_secret_access_key is not None
+        if has_r2_key_id != has_r2_secret:
+            raise ValueError("Both R2 credentials must be configured together")
+        if has_r2_key_id and (not self.r2_account_id or not self.r2_bucket_name):
+            raise ValueError("R2_ACCOUNT_ID and R2_BUCKET_NAME are required with R2 credentials")
+        if self.r2_account_id and (
+            len(self.r2_account_id) != 32
+            or not all(character in "0123456789abcdef" for character in self.r2_account_id.lower())
+        ):
+            raise ValueError("R2_ACCOUNT_ID must be a Cloudflare account identifier")
+        if self.r2_bucket_name and not self.r2_bucket_name.replace("-", "").isalnum():
+            raise ValueError("R2_BUCKET_NAME contains unsupported characters")
         if self.dob_collection_enabled:
             if (
                 not self.dob_collection_notice_version

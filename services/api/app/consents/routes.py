@@ -13,11 +13,16 @@ router = APIRouter(prefix="/v1/consents", tags=["consents"])
 
 
 class ConsentInput(BaseModel):
-    """Accept only the reviewed date-of-birth consent purpose in this slice."""
+    """Accept only an explicit, versioned onboarding consent."""
 
     model_config = ConfigDict(extra="forbid")
 
-    purpose: Literal["self_declared_date_of_birth"]
+    purpose: Literal[
+        "self_declared_date_of_birth",
+        "id_assisted_age_screening",
+        "terms_of_service",
+        "privacy_notice",
+    ]
     notice_version: str = Field(min_length=1, max_length=64)
     consented: Literal[True]
 
@@ -31,11 +36,33 @@ async def record_consent(
 ) -> dict[str, bool]:
     """Persist consent before the corresponding personal data is accepted."""
     settings = request.app.state.settings
-    if (
+    active_versions = {
+        "self_declared_date_of_birth": settings.dob_collection_notice_version,
+        "id_assisted_age_screening": settings.dob_collection_notice_version,
+        "terms_of_service": settings.terms_of_service_notice_version,
+        "privacy_notice": settings.privacy_notice_version,
+    }
+    expected_version = active_versions[payload.purpose]
+    if not expected_version or payload.notice_version != expected_version:
+        raise HTTPException(status_code=409)
+    if payload.purpose in {"self_declared_date_of_birth", "id_assisted_age_screening"} and (
         not settings.dob_collection_enabled
-        or payload.notice_version != settings.dob_collection_notice_version
     ):
         raise HTTPException(status_code=503)
+
+    scopes = {
+        "self_declared_date_of_birth": [
+            "date_of_birth_storage",
+            "age_eligibility_calculation",
+        ],
+        "id_assisted_age_screening": [
+            "id_assisted_age_screening",
+            "date_of_birth_storage",
+            "age_eligibility_calculation",
+        ],
+        "terms_of_service": ["terms_of_service"],
+        "privacy_notice": ["privacy_notice"],
+    }
 
     consented_at = datetime.now(UTC)
     try:
@@ -48,8 +75,8 @@ async def record_consent(
                 {
                     "user_id": user.user_id,
                     "purpose": payload.purpose,
-                    "scope": ["date_of_birth_storage", "age_eligibility_calculation"],
-                    "notice_version": settings.dob_collection_notice_version,
+                    "scope": scopes[payload.purpose],
+                    "notice_version": expected_version,
                     "consented_at": consented_at,
                 },
                 session=mongo_session,

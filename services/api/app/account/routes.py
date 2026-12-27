@@ -43,6 +43,17 @@ def _optional_text(value: object) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def _media_export(profile: dict[str, Any], kind: str) -> dict[str, object] | None:
+    media = profile.get(f"{kind}_media")
+    if not isinstance(media, dict) or not isinstance(media.get("object_key"), str):
+        return None
+    return {
+        "path": f"/api/profile/media/{kind}",
+        "content_type": "image/webp",
+        "updated_at": _timestamp(media.get("updated_at")),
+    }
+
+
 def _profile_export(profile: dict[str, Any], user_id: str, settings: Settings) -> dict[str, object]:
     has_dob = any(key in profile for key in ("dob_key_id", "dob_nonce", "dob_ciphertext"))
     date_of_birth = decrypt_date_of_birth(profile, user_id, settings) if has_dob else None
@@ -53,6 +64,8 @@ def _profile_export(profile: dict[str, Any], user_id: str, settings: Settings) -
         "contact_email": decrypt_profile_contact(profile, "contact_email", user_id, settings),
         "phone_number": decrypt_profile_contact(profile, "phone_number", user_id, settings),
         "cover_alt_text": _optional_text(profile.get("cover_alt_text")),
+        "avatar_media": _media_export(profile, "avatar"),
+        "cover_media": _media_export(profile, "cover"),
         "created_at": _timestamp(profile.get("created_at")),
         "updated_at": _timestamp(profile.get("updated_at")),
         "username_change_timestamps": _history_timestamps(profile.get("username_change_history")),
@@ -112,7 +125,6 @@ async def export_account_data(
                 {"user_id": user.user_id},
                 projection={
                     "_id": 0,
-                    "user_id": 0,
                     "purpose": 1,
                     "scope": 1,
                     "notice_version": 1,

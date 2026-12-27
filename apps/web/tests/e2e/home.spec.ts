@@ -43,6 +43,16 @@ test("health endpoint reports process liveness", async ({ request }) => {
   expect(await response.json()).toEqual({ status: "ok" });
 });
 
+test("on-device OCR worker and English language model are served locally", async ({ request }) => {
+  const worker = await request.get("/ocr/worker.min.js");
+  const language = await request.get("/ocr/lang/eng.traineddata.gz");
+
+  expect(worker.status()).toBe(200);
+  expect(worker.headers()["content-type"]).toContain("javascript");
+  expect(language.status()).toBe(200);
+  expect(language.headers()["content-type"]).toContain("application/gzip");
+});
+
 test("profile API does not expose an unauthenticated account", async ({ request }) => {
   const response = await request.get("/api/profile");
 

@@ -6,6 +6,7 @@ RUN npm ci
 
 FROM dependencies AS development
 COPY apps/web/. .
+COPY docs/legal/drafts ./legal-content
 ENV NODE_ENV=development
 EXPOSE 3000
 CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0", "--port", "3000"]
@@ -15,6 +16,7 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY apps/web/. .
+COPY docs/legal/drafts ./legal-content
 RUN npm run build
 
 FROM node:24.22.3-bookworm-slim AS runner
