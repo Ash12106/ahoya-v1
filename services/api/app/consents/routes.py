@@ -86,3 +86,37 @@ async def record_consent(
 
     response.headers["Cache-Control"] = "private, no-store"
     return {"recorded": True}
+
+
+class ConsentWithdrawInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    purpose: Literal[
+        "self_declared_date_of_birth",
+        "id_assisted_age_screening",
+        "terms_of_service",
+        "privacy_notice",
+    ]
+
+
+@router.post("/withdraw")
+async def withdraw_consent(
+    payload: ConsentWithdrawInput,
+    request: Request,
+    response: Response,
+    user: Annotated[AuthenticatedUser, Depends(require_user)],
+) -> dict[str, bool]:
+    """Withdraw a purpose consent. Idempotent; history is kept with withdrawn_at."""
+    try:
+        await request.app.state.database["consent_events"].update_many(
+            {
+                "user_id": user.user_id,
+                "purpose": payload.purpose,
+                "withdrawn_at": {"$exists": False},
+            },
+            {"$set": {"withdrawn_at": datetime.now(UTC)}},
+        )
+    except PyMongoError as exc:
+        raise HTTPException(status_code=503) from exc
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"withdrawn": True}

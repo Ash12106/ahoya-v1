@@ -173,6 +173,28 @@ class FakeCollection:
                 if isinstance(current, list):
                     document[field] = [item for item in current if item != value]
 
+    async def delete_many(self, query: dict[str, Any]) -> Any:
+        keys = [
+            key
+            for key, document in self.documents.items()
+            if all(_matches(document, name, value) for name, value in query.items())
+        ]
+        for key in keys:
+            del self.documents[key]
+        return type("Result", (), {"deleted_count": len(keys)})()
+
+    async def update_many(self, query: dict[str, Any], update: dict[str, Any]) -> Any:
+        count = 0
+        for document in self.documents.values():
+            if all(_matches(document, name, value) for name, value in query.items()):
+                count += 1
+                document.update(update.get("$set", {}))
+                for field, value in update.get("$pull", {}).items():
+                    current = document.get(field)
+                    if isinstance(current, list):
+                        document[field] = [item for item in current if item != value]
+        return type("Result", (), {"modified_count": count})()
+
 
 class FakeDatabase:
     def __init__(self) -> None:

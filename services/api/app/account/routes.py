@@ -3,16 +3,18 @@
 import json
 import logging
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
 from pymongo.errors import PyMongoError
 
 from app.auth.dependencies import AuthenticatedUser, require_user
 from app.auth.security import decrypt_date_of_birth, decrypt_profile_contact
 from app.config import Settings
+from app.rate_limit import enforce_shared_rate_limit
 
 logger = logging.getLogger("ahoya.account")
 router = APIRouter(prefix="/v1/account", tags=["account"])
@@ -179,3 +181,154 @@ async def export_account_data(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+class DobCorrectionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    requested_date_of_birth: date
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class AccountDeleteInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    confirm_username: str = Field(min_length=1, max_length=64)
+
+
+@router.post("/dob-correction", status_code=201)
+async def request_dob_correction(
+    payload: DobCorrectionInput,
+    request: Request,
+    response: Response,
+    user: Annotated[AuthenticatedUser, Depends(require_user)],
+) -> dict[str, Any]:
+    """Record a DOB correction request for review. DOB itself is not changed here:
+    it was ID-screened, so correction needs verification, not a silent edit."""
+    today = datetime.now(UTC).date()
+    if payload.requested_date_of_birth > today or payload.requested_date_of_birth.year < 1900:
+        raise HTTPException(status_code=422, detail="invalid_date_of_birth")
+    database = request.app.state.database
+    await enforce_shared_rate_limit(
+        database,
+        request.app.state.settings,
+        "dob-correction",
+        user.user_id,
+        limit=3,
+        window_seconds=86400,
+    )
+    from uuid import uuid4
+
+    document: dict[str, Any] = {
+        "_id": uuid4().hex,
+        "user_id": user.user_id,
+        "requested_date_of_birth": payload.requested_date_of_birth.isoformat(),
+        "reason": payload.reason,
+        "status": "pending",
+        "created_at": datetime.now(UTC),
+    }
+    try:
+        await database["dob_correction_requests"].insert_one(document)
+    except PyMongoError as exc:
+        raise HTTPException(status_code=503) from exc
+    response.headers["Cache-Control"] = "private, no-store"
+    return {
+        "request": {
+            "id": document["_id"],
+            "requested_date_of_birth": document["requested_date_of_birth"],
+            "status": "pending",
+            "created_at": document["created_at"].isoformat(),
+        }
+    }
+
+
+@router.get("/dob-correction")
+async def list_dob_corrections(
+    request: Request,
+    response: Response,
+    user: Annotated[AuthenticatedUser, Depends(require_user)],
+) -> dict[str, Any]:
+    database = request.app.state.database
+    try:
+        cursor = database["dob_correction_requests"].find({"user_id": user.user_id})
+        requests = []
+        async for document in cursor.sort("created_at", -1):
+            created_at = document.get("created_at")
+            requests.append(
+                {
+                    "id": document.get("_id"),
+                    "requested_date_of_birth": document.get("requested_date_of_birth"),
+                    "status": document.get("status"),
+                    "created_at": created_at.isoformat()
+                    if isinstance(created_at, datetime)
+                    else None,
+                }
+            )
+            if len(requests) >= 20:
+                break
+        await cursor.close()
+    except PyMongoError as exc:
+        raise HTTPException(status_code=503) from exc
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"requests": requests}
+
+
+@router.delete("")
+async def delete_account(
+    payload: AccountDeleteInput,
+    request: Request,
+    response: Response,
+    user: Annotated[AuthenticatedUser, Depends(require_user)],
+) -> dict[str, Any]:
+    """Delete the caller's account and personal content. Confirmation must
+    match the profile username (or DELETE when no profile exists yet)."""
+    database = request.app.state.database
+    profile = await database["profiles"].find_one(
+        {"user_id": user.user_id}, projection={"username": 1}
+    )
+    expected = profile.get("username") if profile and profile.get("username") else "DELETE"
+    if payload.confirm_username != expected:
+        raise HTTPException(status_code=422, detail="confirmation_mismatch")
+    deleted: dict[str, int] = {}
+    try:
+        # Groups owned by the caller go with their posts; membership elsewhere ends.
+        owned_cursor = database["groups"].find({"owner_user_id": user.user_id})
+        owned_ids = []
+        async for group in owned_cursor:
+            owned_ids.append(group.get("_id"))
+        await owned_cursor.close()
+        for group_id in owned_ids:
+            result = await database["posts"].delete_many({"group_id": group_id})
+            deleted["group_posts"] = deleted.get("group_posts", 0) + result.deleted_count
+        result = await database["groups"].delete_many({"owner_user_id": user.user_id})
+        deleted["owned_groups"] = result.deleted_count
+        await database["groups"].update_many(
+            {"member_user_ids": user.user_id},
+            {"$pull": {"member_user_ids": user.user_id}},
+        )
+        # Conversations the caller took part in are erased with their messages.
+        conversation_cursor = database["conversations"].find({"participant_user_ids": user.user_id})
+        conversation_ids = []
+        async for conversation in conversation_cursor:
+            conversation_ids.append(conversation.get("_id"))
+        await conversation_cursor.close()
+        for conversation_id in conversation_ids:
+            result = await database["messages"].delete_many({"conversation_id": conversation_id})
+            deleted["messages"] = deleted.get("messages", 0) + result.deleted_count
+        result = await database["conversations"].delete_many({"participant_user_ids": user.user_id})
+        deleted["conversations"] = result.deleted_count
+        for collection, query in (
+            ("posts", {"author_user_id": user.user_id}),
+            ("consent_events", {"user_id": user.user_id}),
+            ("dob_correction_requests", {"user_id": user.user_id}),
+            ("profiles", {"user_id": user.user_id}),
+            ("auth_sessions", {"user_id": user.user_id}),
+            ("users", {"_id": user.user_id}),
+        ):
+            result = await database[collection].delete_many(query)
+            deleted[collection] = result.deleted_count
+    except PyMongoError as exc:
+        logger.warning("account_delete_failed", extra={"error_type": type(exc).__name__})
+        raise HTTPException(status_code=503) from exc
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"deleted": True, "counts": deleted}

@@ -5,6 +5,7 @@ import { connection } from "next/server";
 
 import { auth } from "@/auth";
 import { AuthButtons } from "@/components/auth-buttons";
+import { PrivacyRights } from "@/components/privacy-rights";
 import { ProfileForm } from "@/components/profile-form";
 
 export default async function ProfilePage() {
@@ -29,8 +30,11 @@ export default async function ProfilePage() {
           <AuthButtons configured signedIn />
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-7xl flex-1 items-start justify-center px-5 py-10 sm:px-10 sm:py-16">
-        <ProfileForm />
+      <div className="mx-auto w-full max-w-7xl flex-1 px-5 py-10 sm:px-10 sm:py-16">
+        <div className="flex items-start justify-center">
+          <ProfileForm />
+        </div>
+        <PrivacyRights />
       </div>
     </main>
   );
