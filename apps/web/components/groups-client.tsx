@@ -156,6 +156,7 @@ export function GroupsClient() {
     if (ticket !== openRequest.current) return;
     if (!data) {
       setError("Group posts could not load.");
+      if (offset === 0) setPosts([]);
       return;
     }
     setPosts((current) => (offset === 0 ? data.posts : [...current, ...data.posts]));
